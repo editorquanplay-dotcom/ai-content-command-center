@@ -1,0 +1,108 @@
+{
+  "name": "WF06 - Publish Scheduled Post",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "publish-post",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "WebhookPublishPost",
+      "name": "Webhook - Publish Post",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "publish-post"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.APP_BASE_URL}}/api/webhooks/n8n/publish-status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-secret",
+              "value": "={{$env.N8N_WEBHOOK_SECRET}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "publishJobId",
+              "value": "={{$json.body.publishJobId}}"
+            },
+            {
+              "name": "contentId",
+              "value": "={{$json.body.contentId}}"
+            },
+            {
+              "name": "status",
+              "value": "Posted"
+            },
+            {
+              "name": "publishedUrl",
+              "value": "https://example.com/replace-with-real-platform-url"
+            }
+          ]
+        }
+      },
+      "id": "HttpUpdateStatus",
+      "name": "Update App Publish Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ { ok: true, message: 'Publish workflow placeholder done' } }"
+      },
+      "id": "Respond",
+      "name": "Respond to App",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        800,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Publish Post": {
+      "main": [
+        [
+          {
+            "node": "Update App Publish Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update App Publish Status": {
+      "main": [
+        [
+          {
+            "node": "Respond to App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "starter"
+}

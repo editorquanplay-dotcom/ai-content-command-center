@@ -1,0 +1,193 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import CalendarBoard from "@/components/content-studio/CalendarBoard";
+
+type Item = {
+  post_id?: string;
+  channel_name?: string;
+  page?: string;
+  content?: string;
+  message_log?: string;
+  status?: string;
+  schedule_date?: string;
+  lịch_đăng?: string;
+  time_post?: string;
+};
+
+const WEEK_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+
+function getItemDate(item: Item) {
+  return String(item.schedule_date || item["lịch_đăng"] || "").slice(0, 10);
+}
+
+function startOfWeek(date: Date) {
+  const next = new Date(date);
+  const day = next.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  next.setDate(next.getDate() + diff);
+  next.setHours(0, 0, 0, 0);
+  return next;
+}
+
+function weekDates() {
+  const start = startOfWeek(new Date());
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return date.toISOString().slice(0, 10);
+  });
+}
+
+function buildStatusCounts(items: Item[]) {
+  const map = new Map<string, number>();
+  items.forEach((item) => {
+    const status = item.status || "draft";
+    map.set(status, (map.get(status) || 0) + 1);
+  });
+  return Array.from(map.entries()).map(([status, count]) => ({ status, count }));
+}
+
+export default function DashboardOverview() {
+  const [items, setItems] = useState<Item[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  async function loadData() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/content-studio/calendar", { cache: "no-store" });
+      const data = await response.json();
+      setItems(Array.isArray(data.items) ? data.items : []);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const week = useMemo(() => weekDates(), []);
+  const statusCounts = useMemo(() => buildStatusCounts(items), [items]);
+
+  const total = items.length;
+  const scheduled = items.filter((item) => item.status === "scheduled").length;
+  const draft = items.filter((item) => !item.status || item.status === "draft").length;
+
+  const dailyCounts = week.map((date) => items.filter((item) => getItemDate(item) === date).length);
+  const maxDaily = Math.max(1, ...dailyCounts);
+
+  const pieParts = statusCounts.length
+    ? statusCounts
+        .map((entry, index) => {
+          const start = statusCounts.slice(0, index).reduce((sum, item) => sum + item.count, 0);
+          const end = start + entry.count;
+          return `var(--slice-${index}, #020b2b) ${(start / total) * 100}% ${(end / total) * 100}%`;
+        })
+        .join(", ")
+    : "#e2e8f0 0% 100%";
+
+  return (
+    <main className="px-3 py-4">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Dashboard tổng quan</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Theo dõi nội dung, lịch đăng, kênh đăng và hiệu quả vận hành.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={loadData}
+          disabled={loading}
+          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50"
+        >
+          {loading ? "Đang tải..." : "Tải lại"}
+        </button>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-sm text-slate-500">Nội dung đã tạo</div>
+          <div className="mt-3 text-3xl font-bold">{total}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-sm text-slate-500">Đã lên lịch</div>
+          <div className="mt-3 text-3xl font-bold">{scheduled}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-sm text-slate-500">Draft</div>
+          <div className="mt-3 text-3xl font-bold">{draft}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-sm text-slate-500">Kênh có nội dung</div>
+          <div className="mt-3 text-3xl font-bold">{new Set(items.map((item) => item.channel_name || item.page).filter(Boolean)).size}</div>
+        </div>
+      </div>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-bold">Tỷ lệ trạng thái nội dung</h2>
+
+          <div className="mt-4 grid gap-6 md:grid-cols-[220px_1fr]">
+            <div
+              className="mx-auto h-52 w-52 rounded-full"
+              style={{
+                background: total ? `conic-gradient(${pieParts})` : "#e2e8f0",
+              } as any}
+            />
+
+            <div className="grid content-center gap-3">
+              {statusCounts.length === 0 ? (
+                <div className="text-sm text-slate-500">Chưa có dữ liệu nội dung</div>
+              ) : (
+                statusCounts.map((entry, index) => (
+                  <div key={entry.status} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm">
+                    <span>{entry.status}</span>
+                    <strong>{entry.count}</strong>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-bold">Nội dung tạo theo ngày</h2>
+          <div className="mt-4 flex h-64 items-end gap-4 rounded-xl border border-dashed border-slate-200 p-4">
+            {dailyCounts.map((count, index) => (
+              <div key={WEEK_LABELS[index]} className="flex h-full flex-1 flex-col justify-end">
+                <div className="mb-2 text-center text-sm font-semibold">{count}</div>
+                <div
+                  className="rounded-t-xl bg-slate-950"
+                  style={{ height: `${Math.max(8, (count / maxDaily) * 180)}px` }}
+                />
+                <div className="mt-2 text-center text-sm text-slate-500">{WEEK_LABELS[index]}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold">Lịch đăng gần nhất</h2>
+        <div className="mt-4 grid gap-3 md:grid-cols-7">
+          {week.map((date, index) => {
+            const count = dailyCounts[index];
+            return (
+              <div key={date} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="text-sm font-semibold">{date.slice(5)}</div>
+                <div className="mt-3 text-sm text-slate-500">{count} bài</div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <div className="mt-5">
+        <CalendarBoard compact />
+      </div>
+    </main>
+  );
+}

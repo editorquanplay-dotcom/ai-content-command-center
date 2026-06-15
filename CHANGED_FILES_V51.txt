@@ -1,0 +1,15 @@
+src/components/master-content/MasterContentInlineTable.tsx
+src/components/dashboard/MasterContentDashboardPanel.tsx
+src/components/master-content/MasterContentEditOverlay.tsx
+src/app/(workspace)/master-content/page.tsx
+src/components/account/AccountManagementClient.tsx
+src/lib/master-content-schema.ts
+src/lib/master-content-ui.ts
+src/lib/master-content-openai-analyzer.ts
+src/lib/master-content-local-analyzer.ts
+src/app/api/master-content/route.ts
+src/app/api/master-content/approve/route.ts
+src/app/api/content-studio/generate/route.ts
+MASTER_CONTENT_WEBAPP.gs
+MASTER_CONTENT_WEBAPP_FIXED.gs
+docs/V51_MASTER_CONTENT_PROFILE_AI_READY.md

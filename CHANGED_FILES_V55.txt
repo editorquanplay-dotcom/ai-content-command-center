@@ -1,0 +1,19 @@
+V5.5 changed/added files:
+- src/lib/ai-provider-registry.ts
+- src/lib/ai-provider-runtime.ts
+- src/lib/api-keys-sheet-sync.ts
+- src/app/api/ai-keys/route.ts
+- src/app/(workspace)/account/api-keys/page.tsx
+- src/lib/ai.ts
+- src/lib/master-content-openai-analyzer.ts
+- src/lib/master-content-local-analyzer.ts
+- src/app/api/content-studio/generate/route.ts
+- src/components/account/AccountManagementClient.tsx
+- src/components/master-content/MasterContentInlineTable.tsx
+- src/app/(workspace)/master-content/page.tsx
+- google-apps-script/ai_api_keys_webapp_v55.gs
+- prisma/schema.prisma
+- prisma/migrations/20260603000000_ai_provider_v55/migration.sql
+- docs/V55_FULL_SYSTEM_UPGRADE_GUIDE.md
+- scripts/test-v55-ai-provider-and-master-flow.js
+- .env.example

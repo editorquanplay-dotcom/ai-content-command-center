@@ -1,0 +1,400 @@
+{
+  "name": "AI Content - Auto Publish Dynamic Token V57",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "app-publish",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "webhook-trigger-v57",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [160, 420],
+      "webhookId": "app-publish"
+    },
+    {
+      "parameters": {
+        "jsCode": "const root = $json.body && typeof $json.body === 'object' ? $json.body : $json;\nconst headers = $json.headers || {};\nconst expected = process.env.N8N_WEBHOOK_SECRET || '';\nconst provided = headers['x-app-secret'] || headers['x-n8n-secret'] || root.n8n_secret || '';\nfunction norm(v) { return String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }\nfunction platform(v, name) { const k = norm(`${v || ''} ${name || ''}`); if (k.includes('youtube') || k.includes('ytb')) return 'youtube'; if (k.includes('tiktok') || k.includes('tik_tok') || k.includes('reel') || k.includes('short')) return 'tiktok'; if (k.includes('linkedin')) return 'linkedin'; if (k.includes('facebook_profile') || k.includes('ca_nhan') || k.includes('profile')) return 'facebook_profile'; if (k.includes('facebook') || k.includes('fanpage') || k.includes('page') || k.includes('trang')) return 'facebook_page'; return String(v || '').trim(); }\nconst p = platform(root.platform, root.channel_name);\nconst token = root.token || root.access_token || '';\nconst channelId = root.channel_id || root.page_id || root.id || '';\nconst msg = root.message || root.caption || root.content || '';\nconst mediaUrl = root.media_url || root.media_link || '';\nconst mediaType = root.media_type || (norm(root.format).includes('video') || norm(root.format).includes('reel') || norm(root.format).includes('tiktok') ? 'video' : (mediaUrl ? 'link' : 'text'));\nconst out = { ...root, platform: p, token, access_token: token, channel_id: channelId, page_id: channelId, message: msg, caption: msg, media_url: mediaUrl, media_type: mediaType, ok: true, errors: [] };\nif (expected && provided && provided !== expected) out.errors.push('Unauthorized secret');\nif (!out.post_id) out.errors.push('Missing post_id');\nif (!p) out.errors.push('Missing platform');\nif (!token) out.errors.push('Missing token');\nif (!channelId) out.errors.push('Missing channel_id/page_id');\nif (!msg && !mediaUrl) out.errors.push('Missing message or media_url');\nif ((p === 'tiktok' || p === 'youtube') && !mediaUrl) out.errors.push('Missing media_url for video platform');\nif (p === 'facebook_page') {\n  const v = root.meta_version || 'v21.0';\n  if (mediaType === 'image') { out.endpoint = `https://graph.facebook.com/${v}/${channelId}/photos`; out.requestBody = { url: mediaUrl, caption: msg, access_token: token }; }\n  else if (mediaType === 'video') { out.endpoint = `https://graph.facebook.com/${v}/${channelId}/videos`; out.requestBody = { file_url: mediaUrl, description: msg, access_token: token }; }\n  else { out.endpoint = `https://graph.facebook.com/${v}/${channelId}/feed`; out.requestBody = { message: msg, access_token: token }; if (mediaUrl) out.requestBody.link = mediaUrl; }\n}\nif (p === 'linkedin') {\n  out.requestBody = { author: channelId, lifecycleState: 'PUBLISHED', specificContent: { 'com.linkedin.ugc.ShareContent': { shareCommentary: { text: msg }, shareMediaCategory: 'NONE' } }, visibility: { 'com.linkedin.ugc.MemberNetworkVisibility': root.visibility || 'PUBLIC' } };\n}\nout.ok = out.errors.length === 0;\nreturn [{ json: out }];"
+      },
+      "id": "normalize-v57",
+      "name": "Normalize Publish Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [400, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "payload-valid-v57",
+      "name": "Payload Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [640, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "facebook_page",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "is-facebook-page-v57",
+      "name": "Is Facebook Page?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.endpoint }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "facebook-page-http-v57",
+      "name": "Facebook Page HTTP Publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 160],
+      "notes": "Dùng token/page_id từ payload do App đọc từ file quản lý. Không dùng credential tĩnh của n8n."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "tiktok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "is-tiktok-v57",
+      "name": "Is TikTok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/post/publish/video/init/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=UTF-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ post_info: { title: String($json.message || '').slice(0, 150), privacy_level: $json.privacy_level || 'SELF_ONLY', disable_duet: false, disable_stitch: false, disable_comment: false }, source_info: { source: 'PULL_FROM_URL', video_url: $json.media_url } }) }}",
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "tiktok-http-v57",
+      "name": "TikTok HTTP Publish",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 380],
+      "notes": "TikTok Content Posting API. Video URL cần hợp lệ/được TikTok chấp nhận."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "youtube",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "is-youtube-v57",
+      "name": "Is YouTube?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 660]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=UTF-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ snippet: { title: $json.title || String($json.message || '').slice(0, 100), description: $json.message || '', categoryId: $json.categoryId || '22' }, status: { privacyStatus: $json.privacy || 'private', selfDeclaredMadeForKids: false } }) }}",
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "youtube-init-v57",
+      "name": "YouTube Upload Init",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 600],
+      "notes": "Khởi tạo resumable upload. Để upload video hoàn chỉnh cần thêm bước tải binary từ media_url và PUT vào Location header."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "linkedin",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "is-linkedin-v57",
+      "name": "Is LinkedIn?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 860]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.linkedin.com/v2/ugcPosts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.token }}"
+            },
+            {
+              "name": "X-Restli-Protocol-Version",
+              "value": "2.0.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.requestBody) }}",
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "linkedin-http-v57",
+      "name": "LinkedIn HTTP Share",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1180, 820]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "facebook_profile",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        }
+      },
+      "id": "is-facebook-profile-v57",
+      "name": "Is Facebook Profile?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 1060]
+    },
+    {
+      "parameters": {
+        "jsCode": "const p = $node['Normalize Publish Payload'].json;\nconst raw = $json;\nconst statusCode = raw.statusCode || raw.status || 200;\nconst ok = !(raw.error || raw.errorMessage || Number(statusCode) >= 400);\nconst externalPostId = raw.id || raw.publish_id || raw.data?.id || raw.data?.publish_id || raw.video_id || '';\nconst publishedUrl = raw.permalink_url || raw.url || raw.link || '';\nreturn [{ json: { ok, post_id: p.post_id, platform: p.platform, channel_name: p.channel_name, externalPostId, publishedUrl, statusCode, raw } }];"
+      },
+      "id": "build-success-v57",
+      "name": "Build Publish Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1460, 520]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "respond-final-v57",
+      "name": "Respond Publish Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1720, 520]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: ($json.errors || ['Payload invalid']).join('; '), post_id: $json.post_id, platform: $json.platform }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "respond-invalid-v57",
+      "name": "Respond Invalid Payload",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [900, 120]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Facebook profile/user posting cannot be fully dynamic with n8n credential nodes. Use official Page API, manual reminder, or a preconfigured BotZVN credential.', post_id: $json.post_id, platform: $json.platform }) }}",
+        "options": {
+          "responseCode": 422
+        }
+      },
+      "id": "respond-facebook-profile-v57",
+      "name": "Respond Facebook Profile Notice",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1180, 1040]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Unsupported platform: ' + $json.platform, post_id: $json.post_id, platform: $json.platform }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "respond-unsupported-v57",
+      "name": "Respond Unsupported Platform",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1180, 1220]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[{"node": "Normalize Publish Payload", "type": "main", "index": 0}]]
+    },
+    "Normalize Publish Payload": {
+      "main": [[{"node": "Payload Valid?", "type": "main", "index": 0}]]
+    },
+    "Payload Valid?": {
+      "main": [
+        [{"node": "Is Facebook Page?", "type": "main", "index": 0}],
+        [{"node": "Respond Invalid Payload", "type": "main", "index": 0}]
+      ]
+    },
+    "Is Facebook Page?": {
+      "main": [
+        [{"node": "Facebook Page HTTP Publish", "type": "main", "index": 0}],
+        [{"node": "Is TikTok?", "type": "main", "index": 0}]
+      ]
+    },
+    "Facebook Page HTTP Publish": {
+      "main": [[{"node": "Build Publish Response", "type": "main", "index": 0}]]
+    },
+    "Is TikTok?": {
+      "main": [
+        [{"node": "TikTok HTTP Publish", "type": "main", "index": 0}],
+        [{"node": "Is YouTube?", "type": "main", "index": 0}]
+      ]
+    },
+    "TikTok HTTP Publish": {
+      "main": [[{"node": "Build Publish Response", "type": "main", "index": 0}]]
+    },
+    "Is YouTube?": {
+      "main": [
+        [{"node": "YouTube Upload Init", "type": "main", "index": 0}],
+        [{"node": "Is LinkedIn?", "type": "main", "index": 0}]
+      ]
+    },
+    "YouTube Upload Init": {
+      "main": [[{"node": "Build Publish Response", "type": "main", "index": 0}]]
+    },
+    "Is LinkedIn?": {
+      "main": [
+        [{"node": "LinkedIn HTTP Share", "type": "main", "index": 0}],
+        [{"node": "Is Facebook Profile?", "type": "main", "index": 0}]
+      ]
+    },
+    "LinkedIn HTTP Share": {
+      "main": [[{"node": "Build Publish Response", "type": "main", "index": 0}]]
+    },
+    "Is Facebook Profile?": {
+      "main": [
+        [{"node": "Respond Facebook Profile Notice", "type": "main", "index": 0}],
+        [{"node": "Respond Unsupported Platform", "type": "main", "index": 0}]
+      ]
+    },
+    "Build Publish Response": {
+      "main": [[{"node": "Respond Publish Result", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "ai-content",
+      "createdAt": "2026-06-03T00:00:00.000Z",
+      "updatedAt": "2026-06-03T00:00:00.000Z"
+    }
+  ]
+}

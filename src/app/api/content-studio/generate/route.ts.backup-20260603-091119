@@ -1,0 +1,92 @@
+
+import { NextResponse } from 'next/server';
+import OpenAI from 'openai';
+import { DEFAULT_CHANNELS } from '@/lib/content-channel-options';
+import { makeShortPostId } from '@/lib/content-studio-post-id';
+import { normalizeTime24, todayIso } from '@/lib/content-studio-time';
+
+function getOpenAiKey() {
+  return (process.env.OPENAI_API_KEY || process.env.OPENAI_MASTER_ANALYZER_API_KEY || '').trim();
+}
+
+function buildLocalDraft(body: any) {
+  const channel = body.channel || body.channel_name || DEFAULT_CHANNELS[0]?.channel_name || 'Kênh đăng';
+  const topic = body.topic || 'Chủ đề nội dung';
+  const audience = body.audience || 'Nhóm người đọc';
+  const goal = body.goal || 'Tăng nhận diện';
+  return {
+    post_id: makeShortPostId(channel),
+    channel_name: channel,
+    platform: body.platform || '',
+    title: topic,
+    hook: `Đừng bỏ qua ${topic.toLowerCase()} nếu bạn muốn cải thiện kết quả mỗi ngày.`,
+    content: `Bạn đang hướng tới mục tiêu: ${goal}.
+
+Với nhóm người đọc: ${audience}, nội dung nên đi thẳng vào vấn đề, nêu pain point rõ ràng, đưa ra giải pháp cụ thể và kết thúc bằng CTA dễ hành động.
+
+Gợi ý triển khai: ${body.note || 'Viết ngắn gọn, thực tế, có ví dụ gần gũi.'}`,
+    cta: 'Bấm link để tìm hiểu thêm.',
+    hashtags: '#ContentAI #Marketing #SocialMedia',
+    format: body.format || 'Text',
+    schedule_date: todayIso(),
+    time_post: normalizeTime24(body.time_post),
+    status: 'draft',
+    source: 'local_template',
+  };
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const mode = body.mode || 'single';
+    const count = mode === 'month' ? 30 : mode === 'week' ? 7 : 1;
+    const apiKey = getOpenAiKey();
+
+    if (!apiKey) {
+      return NextResponse.json({ ok: true, provider: 'local_template', warning: 'AI key is not configured. Returned local template drafts.', items: Array.from({ length: count }, () => buildLocalDraft(body)) });
+    }
+
+    const client = new OpenAI({ apiKey });
+    const prompt = `Bạn là AI Content Planner cho phần mềm điều phối content. Hãy tạo ${count} nội dung theo dữ liệu sau và trả JSON object có field "items".
+Yêu cầu:
+- Có hook mạnh
+- Có nội dung chính
+- Có CTA
+- Có hashtag
+- Mỗi item có channel_name, platform, title, hook, content, cta, hashtags, format, schedule_date, time_post dạng HH:mm, status="draft".
+- Kênh là tên page thật, không dùng tiêu đề phân loại.
+Dữ liệu:
+${JSON.stringify(body, null, 2)}`;
+
+    const completion = await client.chat.completions.create({
+      model: process.env.OPENAI_CONTENT_MODEL || 'gpt-4.1-mini',
+      messages: [
+        { role: 'system', content: 'You return valid JSON only. No markdown.' },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.7,
+      response_format: { type: 'json_object' },
+    });
+
+    const raw = completion.choices[0]?.message?.content || '{}';
+    let parsed: any = {};
+    try { parsed = JSON.parse(raw); } catch {}
+    const list = Array.isArray(parsed.items) ? parsed.items : [buildLocalDraft(body)];
+
+    const items = list.map((item: any) => ({
+      ...item,
+      post_id: item.post_id || makeShortPostId(item.channel_name || body.channel || body.channel_name || 'Content'),
+      channel_name: item.channel_name || body.channel || body.channel_name || DEFAULT_CHANNELS[0]?.channel_name || 'Kênh đăng',
+      platform: item.platform || body.platform || '',
+      format: item.format || body.format || 'Text',
+      schedule_date: item.schedule_date || todayIso(),
+      time_post: normalizeTime24(item.time_post || body.time_post),
+      status: 'draft',
+      source: 'ai_generated',
+    }));
+
+    return NextResponse.json({ ok: true, provider: 'openai', items });
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : 'Cannot generate content' }, { status: 500 });
+  }
+}

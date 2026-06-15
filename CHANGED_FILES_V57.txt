@@ -1,0 +1,14 @@
+V5.7 - n8n auto publish dynamic token
+
+Changed/Added files:
+- .env.example
+- src/lib/publish-automation.ts
+- src/lib/content-sheet-sync.ts
+- src/app/api/publish/scheduled/route.ts
+- src/app/api/publish/route.ts
+- google-apps-script/content_studio_sync_webapp_v56_ai_keys.gs
+- google-apps-script/content_studio_sync_webapp_v57_publish_automation.gs
+- workflows/n8n/ai-content-scheduled-cron-v57.json
+- workflows/n8n/ai-content-auto-publish-dynamic-token-v57.json
+- scripts/test-v57-n8n-publish-flow.js
+- docs/V57_N8N_AUTO_PUBLISH_DYNAMIC_TOKEN_GUIDE.md

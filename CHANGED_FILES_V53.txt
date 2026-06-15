@@ -1,0 +1,14 @@
+V5.3 - Channel settings sync and clean dropdown
+
+.env.example
+src/lib/google-sheet-csv.ts
+src/lib/content-studio-schema.ts
+src/lib/content-channel-options.ts
+src/lib/channel-settings.ts
+src/app/api/channel-settings/route.ts
+src/app/api/content-studio/channels/route.ts
+src/components/content-studio/ContentStudioClient.tsx
+src/app/(workspace)/channels/page.tsx
+google-apps-script/content_studio_sync_webapp_v4_safe.gs
+docs/V53_CHANNEL_SETTINGS_SYNC_GUIDE.md
+src_files mirrors for changed files

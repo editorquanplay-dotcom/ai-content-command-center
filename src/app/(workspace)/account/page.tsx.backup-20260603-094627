@@ -1,0 +1,28 @@
+import Link from "next/link";
+
+export default function AccountPage() {
+  return (
+    <div className="space-y-6">
+      <div className="card p-6">
+        <p className="text-sm text-slate-500">Trung tam tai khoan</p>
+        <h1 className="mt-2 text-2xl font-bold">Quan ly tai khoan va cai dat</h1>
+        <p className="mt-2 text-sm text-slate-600">Quan ly thong tin ca nhan, kenh dang, bo nho AI va lich su lam viec.</p>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <Link href="/account/channels" className="card block p-5 hover:bg-slate-50">
+          <p className="font-semibold">Cai dat kenh</p>
+          <p className="mt-2 text-sm text-slate-600">Them ten kenh, nen tang, token va ID. He thong se tu tao sheet dong bo tuong ung.</p>
+        </Link>
+        <Link href="/master-content" className="card block p-5 hover:bg-slate-50">
+          <p className="font-semibold">Master Content</p>
+          <p className="mt-2 text-sm text-slate-600">Du lieu nen de AI tao content sat nhu cau.</p>
+        </Link>
+        <Link href="/content-library" className="card block p-5 hover:bg-slate-50">
+          <p className="font-semibold">Kho noi dung</p>
+          <p className="mt-2 text-sm text-slate-600">Xem noi dung, trang thai, lich dang va link bai da dang.</p>
+        </Link>
+      </div>
+    </div>
+  );
+}

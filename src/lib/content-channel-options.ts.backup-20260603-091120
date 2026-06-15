@@ -1,0 +1,34 @@
+
+import { ContentChannel } from '@/lib/content-studio-schema';
+
+export const DEFAULT_CHANNELS: ContentChannel[] = [
+  { channel_name: 'Lê Thị Thu Hương', platform: 'facebook_profile', group: 'Facebook cá nhân', active: true },
+  { channel_name: 'Hương WellTech', platform: 'facebook_profile', group: 'Facebook cá nhân', active: true },
+  { channel_name: 'Bác sĩ Hương Y học lối sống', platform: 'facebook_page', group: 'Fanpage', active: true },
+  { channel_name: 'Bác sĩ tốt nhất là chính mình', platform: 'facebook_page', group: 'Fanpage', active: true },
+  { channel_name: 'Coach Sức Khỏe 4.0', platform: 'facebook_page', group: 'Fanpage', active: true },
+  { channel_name: 'Học viện WellTech', platform: 'facebook_page', group: 'Fanpage', active: true },
+  { channel_name: 'AI Y khoa và Phòng khám thông minh', platform: 'facebook_page', group: 'Fanpage', active: true },
+  { channel_name: 'AI Y khoa dễ hiểu', platform: 'facebook_page', group: 'Fanpage', active: true },
+  { channel_name: 'Cộng đồng Sức khỏe Chủ động Việt Nam', platform: 'facebook_page', group: 'Fanpage', active: true },
+  { channel_name: 'Sức khỏe kỷ nguyên AI', platform: 'tiktok', group: 'TikTok / Reels', active: true },
+  { channel_name: 'Bác sĩ Hương không thuốc', platform: 'tiktok', group: 'TikTok / Reels', active: true },
+  { channel_name: 'Giảm cân từ gốc', platform: 'tiktok', group: 'TikTok / Reels', active: true },
+  { channel_name: 'Học viện Công nghệ Sức khỏe Việt Nam', platform: 'youtube', group: 'YouTube', active: true },
+  { channel_name: 'Kênh YouTube Bác sĩ Hương', platform: 'youtube', group: 'YouTube', active: true },
+  { channel_name: 'Kênh AI Phòng khám thông minh', platform: 'youtube', group: 'YouTube', active: true },
+];
+
+export function uniqueChannels(channels: ContentChannel[]) {
+  const seen = new Set<string>();
+  const result: ContentChannel[] = [];
+  for (const channel of channels) {
+    const name = String(channel.channel_name || channel.page || '').trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ ...channel, channel_name: name, group: channel.group || 'Kênh đăng', active: channel.active !== false });
+  }
+  return result;
+}

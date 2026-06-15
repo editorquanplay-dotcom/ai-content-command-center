@@ -1,0 +1,13 @@
+Runtime env audit
+Project: /mnt/data/work_fix/ai-content-command-center-final
+.env exists: false
+MISSING  DATABASE_URL
+MISSING  CONTENT_SHEET_ID
+WARN     NEXTAUTH_SECRET
+WARN     NEXTAUTH_URL
+WARN     CONTENT_CALENDAR_GID
+WARN     AI_KEYS_ENCRYPTION_SECRET
+
+Suggested values from .env.example:
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/ai_content?schema=public"
+CONTENT_SHEET_ID="12X7PWEpE6ktR7K51xxd3a8AV6qv26sVAgEebJmKx4sw"

@@ -1,0 +1,133 @@
+{
+  "name": "AI Content - Scheduled Auto Post (Cron)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "cron-trigger",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.APP_BASE_URL || 'http://localhost:3000' }}/api/publish/scheduled",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-app-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || 'dev-n8n-secret-123456' }}"
+            }
+          ]
+        }
+      },
+      "id": "fetch-due-posts",
+      "name": "Fetch Due Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [420, 300],
+      "notes": "Lấy danh sách bài đến lịch đăng từ app"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.items?.length || 0 }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            }
+          ]
+        }
+      },
+      "id": "has-posts",
+      "name": "Has Posts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "id": "split-items",
+      "name": "Split Items",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [860, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.APP_BASE_URL || 'http://localhost:3000' }}/api/publish",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "publish-each",
+      "name": "Publish Each Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1080, 240],
+      "notes": "Gọi lại /api/publish của app để xử lý từng bài"
+    },
+    {
+      "parameters": {},
+      "id": "no-posts",
+      "name": "No Posts Due",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [860, 420]
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          { "node": "Fetch Due Posts", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Fetch Due Posts": {
+      "main": [
+        [
+          { "node": "Has Posts?", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Has Posts?": {
+      "main": [
+        [
+          { "node": "Split Items", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "No Posts Due", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Split Items": {
+      "main": [
+        [
+          { "node": "Publish Each Post", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

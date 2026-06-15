@@ -1,0 +1,718 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  CREATOR
+  REVIEWER
+  VIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  TRIAL
+  BLOCKED
+  CANCELLED
+}
+
+enum ContentStatus {
+  DRAFT
+  AI_GENERATED
+  WAITING_REVIEW
+  APPROVED
+  SCHEDULED
+  PUBLISHING
+  POSTED
+  FAILED
+  CANCELLED
+}
+
+enum Platform {
+  FACEBOOK_PAGE
+  FACEBOOK_PROFILE_MANUAL
+  TIKTOK
+  LINKEDIN_PROFILE
+  LINKEDIN_PAGE
+  YOUTUBE
+  GOOGLE_SHEET
+}
+
+enum CRMStage {
+  NEW_LEAD
+  CONTACTED
+  DEMO_DONE
+  TRIALING
+  QUALIFIED
+  QUOTED
+  WON
+  CARING
+  AT_RISK
+  LOST
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  phone         String?   @unique
+  status        UserStatus @default(ACTIVE)
+  lastLoginAt   DateTime?
+  totalUsageSeconds Int @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  profile       UserProfile?
+  memberships   WorkspaceMember[]
+  contentItems  ContentItem[]
+  activityLogs  ActivityLog[]
+  aiMessages    AIMessage[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model UserProfile {
+  id          String @id @default(cuid())
+  userId      String @unique
+  companyName String?
+  avatarUrl   String?
+  timezone    String @default("Asia/Ho_Chi_Minh")
+  bio         String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Workspace {
+  id        String @id @default(cuid())
+  name      String
+  slug      String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members       WorkspaceMember[]
+  brandProfiles BrandProfile[]
+  socialAccounts SocialAccount[]
+  googleSheets  GoogleSheetConnection[]
+  contentItems  ContentItem[]
+  schedules     Schedule[]
+  publishJobs   PublishJob[]
+  activityLogs  ActivityLog[]
+  usageLogs     UsageLog[]
+  conversations AIConversation[]
+  memoryItems   MemoryItem[]
+  crmLeads      CRMLead[]
+  adAccounts    AdAccount[]
+  customers     Customer[]
+}
+
+model WorkspaceMember {
+  id          String @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        WorkspaceRole @default(CREATOR)
+  createdAt   DateTime @default(now())
+
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+}
+
+model BrandProfile {
+  id          String @id @default(cuid())
+  workspaceId String
+  name        String
+  industry    String?
+  audience    String?
+  voice       String?
+  rules       Json?
+  bannedWords String[] @default([])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model SocialAccount {
+  id                 String @id @default(cuid())
+  workspaceId        String
+  platform           Platform
+  displayName        String
+  externalAccountId  String?
+  avatarUrl          String?
+  encryptedAccessToken  String? @db.Text
+  encryptedRefreshToken String? @db.Text
+  tokenExpiresAt     DateTime?
+  scopes             String[] @default([])
+  isActive           Boolean @default(true)
+  lastSyncAt         DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model GoogleSheetConnection {
+  id            String @id @default(cuid())
+  workspaceId   String
+  spreadsheetId String
+  sheetName      String @default("Content Calendar")
+  statusColumn   String @default("status")
+  postIdColumn   String @default("post_id")
+  isActive       Boolean @default(true)
+  lastSyncAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model ContentItem {
+  id          String @id @default(cuid())
+  workspaceId String
+  createdById String
+  topic       String
+  goal        String?
+  audience    String?
+  contentType String @default("social_post")
+  title       String?
+  caption     String @db.Text
+  mediaBrief  String? @db.Text
+  mediaUrl    String?
+  status      ContentStatus @default(DRAFT)
+  sourcePrompt String? @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy User @relation(fields: [createdById], references: [id])
+  variants ContentVariant[]
+  schedules Schedule[]
+  publishJobs PublishJob[]
+  statusHistory ContentStatusHistory[]
+}
+
+model ContentVariant {
+  id          String @id @default(cuid())
+  contentId   String
+  platform    Platform
+  caption     String @db.Text
+  title       String?
+  hashtags    String[] @default([])
+  mediaBrief  String? @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+}
+
+model ContentStatusHistory {
+  id        String @id @default(cuid())
+  contentId String
+  fromStatus ContentStatus?
+  toStatus   ContentStatus
+  changedById String?
+  note      String?
+  createdAt DateTime @default(now())
+
+  content ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+}
+
+model Schedule {
+  id          String @id @default(cuid())
+  workspaceId String
+  contentId   String
+  platform    Platform
+  scheduledAt DateTime
+  timezone    String @default("Asia/Ho_Chi_Minh")
+  status      ContentStatus @default(SCHEDULED)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  content   ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+}
+
+model PublishJob {
+  id          String @id @default(cuid())
+  workspaceId String
+  contentId   String
+  platform    Platform
+  scheduledAt DateTime?
+  status      ContentStatus @default(SCHEDULED)
+  retryCount  Int @default(0)
+  lastError   String? @db.Text
+  externalPostId String?
+  publishedUrl String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  content   ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  logs      PublishLog[]
+}
+
+model PublishLog {
+  id          String @id @default(cuid())
+  publishJobId String?
+  platform    Platform?
+  level       String @default("info")
+  message     String @db.Text
+  payload     Json?
+  createdAt   DateTime @default(now())
+
+  publishJob PublishJob? @relation(fields: [publishJobId], references: [id], onDelete: SetNull)
+}
+
+model ActivityLog {
+  id          String @id @default(cuid())
+  userId      String?
+  workspaceId String?
+  action      String
+  objectType  String?
+  objectId    String?
+  metadata    Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  user      User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+}
+
+model UsageLog {
+  id          String @id @default(cuid())
+  workspaceId String?
+  userId      String?
+  feature     String
+  count       Int @default(1)
+  durationSeconds Int @default(0)
+  tokensUsed  Int @default(0)
+  apiCostUsd  Decimal? @db.Decimal(10, 6)
+  createdAt   DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+}
+
+model AIConversation {
+  id          String @id @default(cuid())
+  workspaceId String
+  title       String?
+  summary     String? @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages AIMessage[]
+}
+
+model AIMessage {
+  id             String @id @default(cuid())
+  conversationId String
+  userId         String?
+  role           String
+  content        String @db.Text
+  tokensUsed     Int @default(0)
+  createdAt      DateTime @default(now())
+
+  conversation AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model MemoryItem {
+  id          String @id @default(cuid())
+  workspaceId String
+  type        String
+  title       String?
+  content     String @db.Text
+  metadata    Json?
+  // embedding vector column is added by prisma/migrations/0001_init_pgvector.sql
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model SupportTicket {
+  id          String @id @default(cuid())
+  workspaceId String?
+  userId      String?
+  subject     String
+  description String @db.Text
+  status      String @default("open")
+  priority    String @default("normal")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CRMLead {
+  id          String @id @default(cuid())
+  workspaceId String?
+  name        String
+  email       String?
+  phone       String?
+  source      String?
+  stage       CRMStage @default(NEW_LEAD)
+  assignedTo  String?
+  notes       String? @db.Text
+  nextFollowUpAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  messengerConversations MessengerConversation[]
+}
+
+model AdAccount {
+  id          String @id @default(cuid())
+  workspaceId String
+  platform    String @default("facebook")
+  accountId   String
+  name        String
+  currency    String @default("VND")
+  timezone    String @default("Asia/Ho_Chi_Minh")
+  accessToken String @db.Text
+  status      String @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  campaigns AdCampaign[]
+}
+
+model AdCampaign {
+  id             String   @id @default(cuid())
+  adAccountId    String
+  externalId     String?
+  name           String
+  objective      String
+  status         String   @default("PAUSED")
+  dailyBudget    Decimal? @db.Decimal(12, 2)
+  lifetimeBudget Decimal? @db.Decimal(12, 2)
+  startTime      DateTime?
+  endTime        DateTime?
+  aiOptimized    Boolean  @default(false)
+  aiSuggestions  Json?
+  spend          Decimal  @default(0) @db.Decimal(12, 2)
+  impressions    Int      @default(0)
+  clicks         Int      @default(0)
+  conversions    Int      @default(0)
+  lastSyncAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  adAccount AdAccount @relation(fields: [adAccountId], references: [id], onDelete: Cascade)
+  adSets    AdSet[]
+}
+
+model AdSet {
+  id           String   @id @default(cuid())
+  campaignId   String
+  externalId   String?
+  name         String
+  status       String   @default("PAUSED")
+  dailyBudget  Decimal? @db.Decimal(12, 2)
+  targeting    Json?
+  optimization String?
+  bidStrategy  String?
+  spend        Decimal  @default(0) @db.Decimal(12, 2)
+  impressions  Int      @default(0)
+  clicks       Int      @default(0)
+  lastSyncAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  campaign AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  ads      Ad[]
+}
+
+model Ad {
+  id           String  @id @default(cuid())
+  adSetId      String
+  externalId   String?
+  name         String
+  status       String  @default("PAUSED")
+  headline     String?
+  body         String? @db.Text
+  imageUrl     String?
+  videoUrl     String?
+  linkUrl      String?
+  callToAction String?
+  spend        Decimal @default(0) @db.Decimal(12, 2)
+  impressions  Int     @default(0)
+  clicks       Int     @default(0)
+  ctr          Float   @default(0)
+  cpc          Decimal @default(0) @db.Decimal(10, 2)
+  lastSyncAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  adSet AdSet @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+}
+
+model MessengerConversation {
+  id              String    @id @default(cuid())
+  leadId          String?
+  customerId      String?
+  pageId          String
+  pageName        String?
+  participantId   String
+  participantName String?
+  lastMessage     String?   @db.Text
+  lastMessageAt   DateTime?
+  unreadCount     Int       @default(0)
+  tags            String[]  @default([])
+  aiBotEnabled    Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  lead     CRMLead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  customer Customer?          @relation("CustomerConversations", fields: [customerId], references: [id], onDelete: SetNull)
+  messages MessengerMessage[]
+
+  @@unique([pageId, participantId])
+}
+
+model MessengerMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  senderName     String?
+  content        String   @db.Text
+  attachments    Json?
+  isFromPage     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation MessengerConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+// ── Knowledge Base for AI Bot ──
+model KnowledgeDocument {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  title       String
+  docType     String   @default("text") // text, file, url
+  content     String   @db.Text
+  sourceUrl   String?
+  filePath    String?
+  category    String?  // brand_info, sale_kit, faq, product, policy
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ── Enhanced CRM Customer ──
+enum CustomerStage {
+  POTENTIAL    // tiềm năng
+  INTERESTED   // quan tâm
+  BUYING       // đang mua
+  PURCHASED    // đã mua
+  LOYAL        // khách trung thành
+  LOST         // đã mất
+}
+
+model Customer {
+  id             String        @id @default(cuid())
+  workspaceId    String?
+  name           String
+  phone          String?
+  email          String?
+  facebookId     String?
+  messengerPsid  String?
+  age            Int?
+  gender         String?
+  address        String?
+  city           String?
+  notes          String?       @db.Text
+  stage          CustomerStage @default(POTENTIAL)
+  source         String?       // messenger, ads, organic, referral
+  tags           String[]      @default([])
+  totalSpent     Decimal       @default(0) @db.Decimal(12, 2)
+  orderCount     Int           @default(0)
+  lastContactAt  DateTime?
+  assignedTo     String?
+  sheetSynced    Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  workspace      Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  purchases      CustomerPurchase[]
+  conversations  MessengerConversation[] @relation("CustomerConversations")
+}
+
+model CustomerPurchase {
+  id          String   @id @default(cuid())
+  customerId  String
+  productName String
+  amount      Decimal  @db.Decimal(12, 2)
+  quantity    Int      @default(1)
+  status      String   @default("completed") // pending, completed, refunded
+  notes       String?
+  purchaseAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+// ── Page Analytics ──
+model PageInsightSnapshot {
+  id           String   @id @default(cuid())
+  pageId       String
+  pageName     String?
+  date         DateTime @db.Date
+  followers    Int      @default(0)
+  followersNew Int      @default(0)
+  reach        Int      @default(0)
+  impressions  Int      @default(0)
+  engagement   Int      @default(0)
+  messages     Int      @default(0)
+  views        Int      @default(0)
+  clicks       Int      @default(0)
+  comments     Int      @default(0)
+  shares       Int      @default(0)
+  reactions    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@unique([pageId, date])
+}
+
+model PostInsight {
+  id           String   @id @default(cuid())
+  pageId       String
+  postId       String   @unique
+  postMessage  String?  @db.Text
+  postType     String?  // photo, video, link, status
+  publishedAt  DateTime?
+  reach        Int      @default(0)
+  impressions  Int      @default(0)
+  engagement   Int      @default(0)
+  clicks       Int      @default(0)
+  comments     Int      @default(0)
+  shares       Int      @default(0)
+  reactions    Int      @default(0)
+  videoViews   Int      @default(0)
+  lastSyncAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AiProviderKey {
+  id           String   @id @default(cuid())
+  provider     String   @unique
+  label        String?
+  providerType String   @default("openai")
+  baseUrl      String?
+  defaultModel String?
+  models       Json?
+  encryptedKey String
+  maskedKey    String
+  enabled      Boolean  @default(true)
+  isDefault    Boolean  @default(false)
+  syncToSheet  Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+model MasterSource {
+  id         String   @id @default(cuid())
+  sourceType String
+  sourceName String?
+  sourceUrl  String?
+  filePath   String?
+  rawText    String?  @db.Text
+  summary    String?  @db.Text
+  status     String   @default("parsed")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model MasterContentDraft {
+  id              String   @id @default(cuid())
+  sourceId        String?
+  channelName     String
+  goal            String?  @db.Text
+  formula         String?  @db.Text
+  contentBucket   String?
+  contentPillar   String?  @db.Text
+  contentAngle    String?  @db.Text
+  hook            String?  @db.Text
+  keyMessage      String?  @db.Text
+  detailedContent String?  @db.Text
+  cta             String?  @db.Text
+  hashtag         String?  @db.Text
+  confidenceScore Float    @default(0)
+  status          String   @default("pending_review")
+  rawJson         Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model MasterContentItem {
+  id              String   @id @default(cuid())
+  recordId        String   @unique
+  sourceId        String?
+  channelName     String
+  goal            String?  @db.Text
+  formula         String?  @db.Text
+  contentBucket   String?
+  contentPillar   String?  @db.Text
+  contentAngle    String?  @db.Text
+  hook            String?  @db.Text
+  keyMessage      String?  @db.Text
+  detailedContent String?  @db.Text
+  cta             String?  @db.Text
+  hashtag         String?  @db.Text
+  sourceType      String?
+  sourceName      String?
+  confidenceScore Float    @default(1)
+  status          String   @default("approved")
+  version         Int      @default(1)
+  rawJson         Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}

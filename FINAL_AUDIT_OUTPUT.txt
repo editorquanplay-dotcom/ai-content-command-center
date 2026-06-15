@@ -1,0 +1,25 @@
+ROUTE MAP
+/ => src/app/page.tsx
+/account => src/app/(workspace)/account/page.tsx
+/account/api-keys => src/app/(workspace)/account/api-keys/page.tsx
+/account/channels => src/app/(workspace)/account/channels/page.tsx
+/admin => src/app/admin/page.tsx
+/ai-chat => src/app/ai-chat/page.tsx
+/calendar => src/app/(workspace)/calendar/page.tsx
+/channels => src/app/(workspace)/channels/page.tsx
+/content => src/app/content/page.tsx
+/content-library => src/app/(workspace)/content-library/page.tsx
+/content-studio => src/app/(workspace)/content-studio/page.tsx
+/dashboard => src/app/(workspace)/dashboard/page.tsx
+/dashboard/master-content => src/app/(workspace)/dashboard/master-content/page.tsx
+/login => src/app/login/page.tsx
+/master-content => src/app/(workspace)/master-content/page.tsx
+/register => src/app/register/page.tsx
+/workflow => src/app/(workspace)/workflow/page.tsx
+/workflow-builder => src/app/workflow-builder/page.tsx
+
+DUPLICATES
+OK: no duplicate page routes.
+
+WORKSPACE WRAPPER CHECK
+OK: no AppShell/UserWorkspaceShell wrapper inside workspace pages.

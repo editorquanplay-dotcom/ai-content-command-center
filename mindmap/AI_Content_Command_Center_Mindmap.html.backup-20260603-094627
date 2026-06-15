@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mindmap AI Content Command Center</title>
+  <style>
+    body { font-family: Inter, Arial, sans-serif; margin: 0; background: #f5f7fb; color: #0f172a; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 32px 20px; }
+    h1 { font-size: 36px; margin: 0 0 8px; }
+    p { color: #64748b; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 24px; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 24px; padding: 20px; box-shadow: 0 20px 60px rgba(15,23,42,.06); }
+    .card h2 { font-size: 18px; margin: 0 0 12px; }
+    ul { margin: 0; padding-left: 18px; }
+    li { margin: 8px 0; color: #334155; }
+    .tag { display: inline-block; padding: 6px 10px; border-radius: 999px; background: #0f172a; color: white; font-size: 12px; font-weight: 700; margin-bottom: 16px; }
+    .flow { grid-column: 1 / -1; }
+    .flowbox { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .step { background: #eef2ff; color: #3730a3; border-radius: 16px; padding: 10px 12px; font-weight: 700; font-size: 13px; }
+    .arrow { color: #94a3b8; font-weight: 900; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <span class="tag">Mindmap vận hành</span>
+    <h1>AI Content Command Center</h1>
+    <p>Luồng phần mềm quản lý content, Master Content, lịch đăng, tài khoản và dữ liệu đồng bộ.</p>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Dashboard tổng quan</h2>
+        <ul>
+          <li>KPI nội dung, lịch, draft, kênh</li>
+          <li>Biểu đồ trạng thái và nội dung theo ngày</li>
+          <li>Dashboard Master Content</li>
+          <li>Calendar tuần có kéo thả và popup sửa</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Master Content</h2>
+        <ul>
+          <li>Nhập trường, mô tả tự do, upload file</li>
+          <li>AI phân tích → JSON preview</li>
+          <li>Duyệt dữ liệu trước khi lưu</li>
+          <li>Làm dữ liệu nền cho AI tạo content</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Content Studio</h2>
+        <ul>
+          <li>Tự viết / paste content</li>
+          <li>Tạo content bằng AI</li>
+          <li>Quản lý bản nháp</li>
+          <li>Chọn kênh, ngày, giờ, format, status</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Lịch đăng</h2>
+        <ul>
+          <li>Calendar theo tháng</li>
+          <li>Màu theo kênh và status</li>
+          <li>Kéo thả đổi lịch</li>
+          <li>Bấm card mở popup chỉnh sửa</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Kênh đăng</h2>
+        <ul>
+          <li>Cấu hình tên kênh, nền tảng, ID, token</li>
+          <li>Nhóm theo Facebook cá nhân, Fanpage, TikTok, YouTube</li>
+          <li>Thêm kênh tạo sheet con tương ứng</li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Tài khoản</h2>
+        <ul>
+          <li>API key OpenAI, Claude, Gemini</li>
+          <li>Thông tin cá nhân</li>
+          <li>Bắt buộc cập nhật sau 3 ngày</li>
+          <li>Email/phone phải đúng định dạng</li>
+        </ul>
+      </section>
+
+      <section class="card flow">
+        <h2>Luồng chạy chính</h2>
+        <div class="flowbox">
+          <span class="step">Người dùng nhập/tạo content</span>
+          <span class="arrow">→</span>
+          <span class="step">App chuẩn hóa dữ liệu</span>
+          <span class="arrow">→</span>
+          <span class="step">API gọi Apps Script</span>
+          <span class="arrow">→</span>
+          <span class="step">Ghi sheet con</span>
+          <span class="arrow">→</span>
+          <span class="step">Cập nhật Calendar page</span>
+          <span class="arrow">→</span>
+          <span class="step">Dashboard/Calendar đọc dữ liệu</span>
+        </div>
+      </section>
+    </div>
+  </div>
+</body>
+</html>

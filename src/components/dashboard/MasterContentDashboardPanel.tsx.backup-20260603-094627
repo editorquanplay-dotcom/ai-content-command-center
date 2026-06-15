@@ -1,0 +1,226 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { CheckIcon, FolderIcon, SparklesIcon, TrendIcon } from "@/components/ui/AppIcons";
+
+type MasterItem = {
+  id?: string;
+  channel_name?: string;
+  channel?: string;
+  page?: string;
+  goal?: string;
+  objective?: string;
+  content_pillar?: string;
+  pillar?: string;
+  content_angle?: string;
+  angle?: string;
+  hook?: string;
+  status?: string;
+  source?: string;
+};
+
+function normalizeItems(data: any): MasterItem[] {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.items)) return data.items;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.drafts)) return data.drafts;
+  if (Array.isArray(data?.rows)) return data.rows;
+  return [];
+}
+
+function getChannel(item: MasterItem) {
+  return String(item.channel_name || item.channel || item.page || "Chưa phân kênh");
+}
+
+function getStatus(item: MasterItem) {
+  return String(item.status || "approved");
+}
+
+function countBy(items: MasterItem[], fn: (item: MasterItem) => string) {
+  const map = new Map<string, number>();
+  items.forEach((item) => {
+    const key = fn(item);
+    map.set(key, (map.get(key) || 0) + 1);
+  });
+  return Array.from(map.entries())
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value);
+}
+
+export default function MasterContentDashboardPanel() {
+  const [items, setItems] = useState<MasterItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function loadMasterContent() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/master-content", { cache: "no-store" });
+      const data = await response.json();
+
+      if (!response.ok || data?.ok === false) {
+        throw new Error(data?.error || "Không tải được Master Content");
+      }
+
+      setItems(normalizeItems(data));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không tải được Master Content");
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadMasterContent();
+  }, []);
+
+  const channelStats = useMemo(() => countBy(items, getChannel), [items]);
+  const statusStats = useMemo(() => countBy(items, getStatus), [items]);
+  const approvedCount = items.filter((item) => getStatus(item) === "approved").length;
+  const sourceCount = new Set(items.map((item) => item.source).filter(Boolean)).size;
+
+  const previewItems = items.slice(0, 6);
+
+  return (
+    <section className="overflow-hidden rounded-[32px] border border-white/70 bg-white/90 shadow-[0_25px_80px_rgba(15,23,42,0.08)] backdrop-blur-sm">
+      <div className="border-b border-slate-100 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.10),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(59,130,246,0.10),_transparent_25%)] px-6 py-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+              <SparklesIcon className="h-4 w-4" /> Dữ liệu nền cho AI
+            </div>
+            <h2 className="mt-3 text-2xl font-bold text-slate-950">Dashboard Master Content</h2>
+            <p className="mt-1 max-w-3xl text-sm text-slate-500">
+              Theo dõi dữ liệu kênh, mục tiêu, pillar, angle và hook để AI tạo nội dung nhất quán hơn.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={loadMasterContent}
+              disabled={loading}
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {loading ? "Đang tải..." : "Tải lại"}
+            </button>
+
+            <Link
+              href="/master-content"
+              className="rounded-2xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-950/15 transition hover:-translate-y-0.5"
+            >
+              Mở Master Content →
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-6">
+        {error ? (
+          <div className="mb-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-700">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="grid gap-4 lg:grid-cols-4">
+          {[
+            ["Tổng dữ liệu", items.length, <FolderIcon className="h-5 w-5" key="total" />, "from-emerald-600 to-teal-600"],
+            ["Đã duyệt", approvedCount, <CheckIcon className="h-5 w-5" key="approved" />, "from-blue-600 to-indigo-600"],
+            ["Số kênh", channelStats.length, <TrendIcon className="h-5 w-5" key="channel" />, "from-violet-600 to-purple-600"],
+            ["Nguồn dữ liệu", sourceCount || 1, <SparklesIcon className="h-5 w-5" key="source" />, "from-orange-500 to-amber-500"],
+          ].map(([label, value, icon, gradient]) => (
+            <div key={String(label)} className="overflow-hidden rounded-[26px] border border-slate-200 bg-white shadow-sm">
+              <div className={`h-1.5 bg-gradient-to-r ${gradient}`} />
+              <div className="p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-sm text-slate-500">{label}</span>
+                  <span className={`inline-flex rounded-2xl bg-gradient-to-r ${gradient} p-2 text-white shadow-sm`}>
+                    {icon}
+                  </span>
+                </div>
+                <div className="mt-3 text-3xl font-bold text-slate-950">{String(value)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5 grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+          <div className="rounded-[26px] border border-slate-200 bg-slate-50 p-4">
+            <div className="mb-3 text-sm font-bold text-slate-700">Top kênh có dữ liệu</div>
+            <div className="grid gap-2">
+              {channelStats.slice(0, 6).map((entry, index) => (
+                <div key={entry.label} className="flex items-center justify-between gap-3 rounded-2xl bg-white px-3 py-2 text-sm shadow-sm">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-bold text-white">
+                      {index + 1}
+                    </span>
+                    <span className="truncate font-medium text-slate-700">{entry.label}</span>
+                  </div>
+                  <strong className="text-slate-950">{entry.value}</strong>
+                </div>
+              ))}
+
+              {channelStats.length === 0 ? (
+                <div className="rounded-2xl bg-white px-4 py-5 text-sm text-slate-500">Chưa có dữ liệu Master Content.</div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-white">
+            <div className="border-b border-slate-100 px-4 py-3 text-sm font-bold text-slate-700">
+              Review nhanh Master Content
+            </div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Kênh</th>
+                    <th className="px-4 py-3">Pillar</th>
+                    <th className="px-4 py-3">Angle</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {previewItems.map((item, index) => (
+                    <tr key={item.id || index} className="align-top">
+                      <td className="max-w-[180px] px-4 py-3 font-semibold text-slate-800">{getChannel(item)}</td>
+                      <td className="max-w-[220px] px-4 py-3 text-slate-600">{item.content_pillar || item.pillar || "-"}</td>
+                      <td className="max-w-[220px] px-4 py-3 text-slate-600">{item.content_angle || item.angle || "-"}</td>
+                      <td className="px-4 py-3">
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                          {getStatus(item)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {previewItems.length === 0 ? (
+                    <tr>
+                      <td className="px-4 py-8 text-center text-sm text-slate-500" colSpan={4}>
+                        Chưa có dữ liệu để hiển thị.
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {statusStats.length > 0 ? (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {statusStats.map((entry) => (
+              <span key={entry.label} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm">
+                {entry.label}: {entry.value}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,187 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Workspace = { id: string; name: string };
+type GenerateMode = "single" | "week" | "month";
+
+const modeLabels: Record<GenerateMode, string> = {
+  single: "Tạo nội dung đơn",
+  week: "Tạo kế hoạch 1 tuần",
+  month: "Tạo kế hoạch 1 tháng",
+};
+
+export default function ContentStudioPage() {
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [mode, setMode] = useState<GenerateMode>("single");
+  const [topic, setTopic] = useState("Đường huyết ổn định");
+  const [goal, setGoal] = useState("Tăng nhận diện");
+  const [audience, setAudience] = useState("Phụ nữ 35-55 tuổi");
+  const [channel, setChannel] = useState("facebook");
+  const [notes, setNotes] = useState("");
+  const [masterContent, setMasterContent] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<any>(null);
+
+  useEffect(() => {
+    async function load() {
+      const wsRes = await fetch("/api/workspaces/current");
+      const wsData = await wsRes.json();
+      setWorkspace(wsData.workspace);
+
+      if (wsData.workspace?.id) {
+        const mcRes = await fetch(`/api/master-content?workspaceId=${wsData.workspace.id}`);
+        const mcData = await mcRes.json();
+        setMasterContent(mcData.item?.content || "");
+      }
+    }
+    load();
+  }, []);
+
+  const expandedNotes = useMemo(() => {
+    const modePrompt =
+      mode === "single"
+        ? "Tạo 1 nội dung hoàn chỉnh, có caption, hashtag, CTA và brief media."
+        : mode === "week"
+          ? "Tạo kế hoạch content 7 ngày, mỗi ngày có chủ đề, caption, CTA, brief media và kênh đăng."
+          : "Tạo kế hoạch content 30 ngày, chia theo tuần, có pillar, angle, caption ngắn, CTA và định dạng đề xuất.";
+
+    return [modePrompt, notes, masterContent ? `MASTER CONTENT:\n${masterContent}` : ""].filter(Boolean).join("\n\n");
+  }, [mode, notes, masterContent]);
+
+  async function generate() {
+    if (!workspace?.id) return;
+    setLoading(true);
+    setResult(null);
+
+    const res = await fetch("/api/content/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        workspaceId: workspace.id,
+        topic,
+        goal,
+        audience,
+        channel,
+        notes: expandedNotes,
+        mode,
+      }),
+    });
+
+    const data = await res.json();
+    setResult(data);
+    setLoading(false);
+  }
+
+  return (
+    <main className="px-3 py-4">
+      <div className="space-y-6">
+        <div>
+          <p className="text-sm text-slate-500">Ban AI Điều Hành</p>
+          <h1 className="text-2xl font-bold">Tạo nội dung content bằng AI</h1>
+          <p className="text-slate-500 mt-1">AI đọc Master Content + yêu cầu hiện tại + memory cũ để tạo content sát nhu cầu.</p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(["single", "week", "month"] as GenerateMode[]).map((item) => (
+            <button
+              key={item}
+              onClick={() => setMode(item)}
+              className={`rounded-xl border px-4 py-2 text-sm ${mode === item ? "bg-slate-950 text-white" : "bg-white"}`}
+            >
+              {modeLabels[item]}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-[1fr_0.9fr]">
+          <div className="card p-5 space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-500">CHỦ ĐỀ HÔM NAY</label>
+                <input value={topic} onChange={(e) => setTopic(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-500">MỤC TIÊU</label>
+                <select value={goal} onChange={(e) => setGoal(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
+                  <option>Tăng nhận diện</option>
+                  <option>Kéo inbox</option>
+                  <option>Tăng chuyển đổi</option>
+                  <option>Chăm sóc khách cũ</option>
+                  <option>Tuyển lead</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-500">NHÓM NGƯỜI ĐỌC</label>
+                <input value={audience} onChange={(e) => setAudience(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-500">KÊNH CHÍNH</label>
+                <select value={channel} onChange={(e) => setChannel(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
+                  <option value="facebook">Facebook Fanpage</option>
+                  <option value="tiktok">TikTok/Reels/Short</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="youtube">YouTube</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-500">GHI CHÚ THÊM</label>
+              <textarea
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="mt-1 w-full min-h-28 rounded-lg border px-3 py-2"
+                placeholder="VD: Ưu tiên video ngắn, giọng chuyên gia, có CTA đặt lịch tư vấn..."
+              />
+            </div>
+
+            <button onClick={generate} disabled={loading} className="rounded-xl bg-slate-950 px-4 py-2 text-white disabled:opacity-60">
+              {loading ? "Ban AI đang tạo..." : "Giao việc cho Ban AI"}
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            <div className="card p-5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold">Master Content đang dùng</h3>
+                <a href="/master-content" className="text-sm underline">Cập nhật</a>
+              </div>
+              <div className="mt-3 max-h-48 overflow-auto rounded-xl bg-slate-50 p-3 text-sm text-slate-600 whitespace-pre-wrap border">
+                {masterContent || "Chưa có Master Content. Hãy vào mục Master Content để dán dữ liệu nền."}
+              </div>
+            </div>
+
+            <div className="card p-5">
+              <h3 className="font-semibold">Lệnh nhanh</h3>
+              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                <button onClick={() => setMode("week")} className="rounded-lg border px-3 py-2">Kế hoạch tuần</button>
+                <button onClick={() => setMode("month")} className="rounded-lg border px-3 py-2">Kế hoạch tháng</button>
+                <button onClick={() => setTopic("10 chủ đề hot theo Master Content")} className="rounded-lg border px-3 py-2">10 chủ đề hot</button>
+                <button onClick={() => setNotes("Thiết kế phễu content: nhận diện → giáo dục → tin cậy → chuyển đổi.")} className="rounded-lg border px-3 py-2">Thiết kế phễu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {result ? (
+          <div className="card p-5 space-y-3">
+            <h2 className="text-xl font-semibold">Kết quả AI</h2>
+            {result.error ? (
+              <div className="rounded-lg bg-red-50 p-3 text-red-600">{result.error}</div>
+            ) : (
+              <div className="space-y-3">
+                <div><b>Tiêu đề:</b> {result.generated?.title || result.item?.title}</div>
+                <div className="whitespace-pre-wrap rounded-xl bg-slate-50 p-4 border">{result.generated?.caption || result.item?.caption}</div>
+                {result.generated?.mediaBrief ? <div className="whitespace-pre-wrap rounded-xl bg-amber-50 p-4 border"><b>Brief media:</b>\n{result.generated.mediaBrief}</div> : null}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </main>
+  );
+}

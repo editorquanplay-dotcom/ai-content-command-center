@@ -1,0 +1,209 @@
+"use client";
+
+import { useState } from "react";
+import { normalizeTime24 } from "@/lib/content-studio-time";
+
+export type EditableContentItem = {
+  post_id?: string;
+  channel_name?: string;
+  page?: string;
+  platform?: string;
+  title?: string;
+  hook?: string;
+  content?: string;
+  message_log?: string;
+  cta?: string;
+  hashtags?: string;
+  status?: string;
+  format?: string;
+  định_dạng?: string;
+  schedule_date?: string;
+  lịch_đăng?: string;
+  time_post?: string;
+  media_link?: string;
+};
+
+type Props = {
+  item: EditableContentItem;
+  onClose: () => void;
+  onSaved: (item: EditableContentItem) => void;
+};
+
+const FORMATS = ["Text", "Ảnh", "Video", "Reel/Short/Tiktok", "Carousel", "Link"];
+const STATUSES = ["draft", "scheduled", "pending_review", "approved", "posted", "fix"];
+
+function getDate(item: EditableContentItem) {
+  return String(item.schedule_date || item["lịch_đăng"] || new Date().toISOString().slice(0, 10)).slice(0, 10);
+}
+
+function getContent(item: EditableContentItem) {
+  return String(item.content || item.message_log || "");
+}
+
+export default function ContentEditModal({ item, onClose, onSaved }: Props) {
+  const [form, setForm] = useState({
+    ...item,
+    channel_name: item.channel_name || item.page || "",
+    content: getContent(item),
+    schedule_date: getDate(item),
+    time_post: normalizeTime24(item.time_post),
+    format: item.format || item["định_dạng"] || "Text",
+    status: item.status || "draft",
+    media_link: item.media_link || "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  function update(key: string, value: string) {
+    setForm((previous) => ({ ...previous, [key]: value }));
+  }
+
+  async function save() {
+    setSaving(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/content-studio/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          ...form,
+          content: form.content,
+          time_post: normalizeTime24(form.time_post),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data?.ok === false) {
+        throw new Error(data?.error || "Không lưu được nội dung");
+      }
+
+      onSaved(data.item || form);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không lưu được nội dung");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[99999] bg-slate-950/40 p-4">
+      <div className="mx-auto flex h-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-5">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Chỉnh sửa nội dung
+            </div>
+            <h3 className="mt-1 text-xl font-bold">{form.channel_name || "Nội dung"}</h3>
+            <p className="mt-1 text-xs text-slate-500">Post ID: {form.post_id}</p>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50"
+            >
+              Hủy
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              disabled={saving}
+              className="rounded-xl bg-slate-950 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {saving ? "Đang lưu..." : "Lưu"}
+            </button>
+          </div>
+        </div>
+
+        {error ? (
+          <div className="mx-6 mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-6">
+          <div className="grid gap-4 md:grid-cols-2">
+            <label className="grid gap-2 text-sm font-medium">
+              Kênh đăng
+              <input
+                value={form.channel_name || ""}
+                onChange={(event) => update("channel_name", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              />
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Thời gian đăng
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  value={String(form.schedule_date || "").slice(0, 10)}
+                  onChange={(event) => update("schedule_date", event.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                />
+                <input
+                  value={form.time_post || ""}
+                  inputMode="numeric"
+                  maxLength={5}
+                  placeholder="09:00"
+                  onBlur={(event) => update("time_post", normalizeTime24(event.target.value))}
+                  onChange={(event) => update("time_post", event.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                />
+              </div>
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Định dạng
+              <select
+                value={form.format || "Text"}
+                onChange={(event) => update("format", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              >
+                {FORMATS.map((format) => (
+                  <option key={format}>{format}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Status
+              <select
+                value={form.status || "draft"}
+                onChange={(event) => update("status", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              >
+                {STATUSES.map((status) => (
+                  <option key={status}>{status}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium md:col-span-2">
+              Link media
+              <input
+                value={form.media_link || ""}
+                onChange={(event) => update("media_link", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                placeholder="Google Drive / link ảnh / link video..."
+              />
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium md:col-span-2">
+              Nội dung
+              <textarea
+                value={form.content || ""}
+                onChange={(event) => update("content", event.target.value)}
+                className="min-h-72 rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

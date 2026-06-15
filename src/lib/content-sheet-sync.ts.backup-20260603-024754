@@ -1,0 +1,186 @@
+import { ContentStudioPayload, normalizeFormat, normalizeStatus } from "@/lib/content-studio-schema";
+import { makeShortPostId } from "@/lib/content-studio-post-id";
+
+export type ContentSyncResult = {
+  ok: boolean;
+  synced: boolean;
+  item: ContentStudioPayload & { post_id: string };
+  apps_script_result?: unknown;
+  warning?: string;
+};
+
+function getContentWebAppUrl() {
+  return (
+    process.env.CONTENT_WEBAPP_URL ||
+    process.env.CONTENT_SYNC_WEBAPP_URL ||
+    process.env.CONTENT_SHEET_WEBAPP_URL ||
+    ""
+  ).trim();
+}
+
+function getContentWebAppSecret() {
+  return (
+    process.env.CONTENT_WEBAPP_SECRET ||
+    process.env.CONTENT_SYNC_SECRET ||
+    process.env.CONTENT_SHEET_WEBAPP_SECRET ||
+    ""
+  ).trim();
+}
+
+export function buildContentSheetPayload(payload: ContentStudioPayload) {
+  const postId = payload.post_id || makeShortPostId(payload.channel_name);
+
+  const scheduleDate = String(payload.schedule_date || "").trim();
+  const timePost = String(payload.time_post || "").trim();
+
+  return {
+    ...payload,
+    post_id: postId,
+    page: payload.channel_name,
+    channel_name: payload.channel_name,
+    sheet_name: payload.sheet_name || payload.channel_name,
+    platform: payload.platform || "",
+    content: payload.content,
+    message_log: payload.content,
+    title: payload.title || "",
+    hook: payload.hook || "",
+    cta: payload.cta || "",
+    hashtags: payload.hashtags || "",
+    format: normalizeFormat(payload.format),
+    định_dạng: normalizeFormat(payload.format),
+    media_link: payload.media_link || "",
+    schedule_date: scheduleDate,
+    lịch_đăng: scheduleDate,
+    time_post: timePost,
+    status: normalizeStatus(payload.status),
+    source: payload.source || "content_studio",
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function syncContentPostToSheet(payload: ContentStudioPayload): Promise<ContentSyncResult> {
+  const item = buildContentSheetPayload(payload);
+  const url = getContentWebAppUrl();
+  const secret = getContentWebAppSecret();
+
+  if (!url) {
+    return {
+      ok: true,
+      synced: false,
+      item,
+      warning: "Missing CONTENT_WEBAPP_URL. Draft created locally in response only; Google Sheet was not updated.",
+    };
+  }
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...(secret ? { "x-content-secret": secret } : {}),
+    },
+    body: JSON.stringify({
+      secret,
+      action: "upsert_content_post",
+      item,
+    }),
+  });
+
+  const text = await response.text();
+
+  let data: unknown = text;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { raw: text };
+  }
+
+  if (!response.ok) {
+    throw new Error(`Content Sheet sync failed. Status ${response.status}. ${text.slice(0, 300)}`);
+  }
+
+  return {
+    ok: true,
+    synced: true,
+    item,
+    apps_script_result: data,
+  };
+}
+
+export async function fetchContentCalendarFromSheet() {
+  const url = getContentWebAppUrl();
+  const secret = getContentWebAppSecret();
+
+  if (!url) {
+    return {
+      ok: true,
+      synced: false,
+      items: [],
+      warning: "Missing CONTENT_WEBAPP_URL. Calendar is showing empty local state.",
+    };
+  }
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...(secret ? { "x-content-secret": secret } : {}),
+    },
+    body: JSON.stringify({
+      secret,
+      action: "list_content_posts",
+    }),
+    cache: "no-store",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || data?.ok === false) {
+    throw new Error(data?.message || data?.error || "Cannot fetch content calendar from Sheet");
+  }
+
+  return {
+    ok: true,
+    synced: true,
+    items: Array.isArray(data.items) ? data.items : [],
+  };
+}
+
+export async function rescheduleContentPost(postId: string, scheduleDate: string, timePost: string) {
+  const url = getContentWebAppUrl();
+  const secret = getContentWebAppSecret();
+
+  if (!url) {
+    return {
+      ok: true,
+      synced: false,
+      warning: "Missing CONTENT_WEBAPP_URL. Reschedule was not synced to Google Sheet.",
+    };
+  }
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      ...(secret ? { "x-content-secret": secret } : {}),
+    },
+    body: JSON.stringify({
+      secret,
+      action: "reschedule_content_post",
+      post_id: postId,
+      schedule_date: scheduleDate,
+      time_post: timePost,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || data?.ok === false) {
+    throw new Error(data?.message || data?.error || "Cannot reschedule content post");
+  }
+
+  return {
+    ok: true,
+    synced: true,
+    result: data,
+  };
+}

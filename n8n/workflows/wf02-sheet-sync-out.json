@@ -1,0 +1,53 @@
+{
+  "name": "WF02 - Sheet Sync Out",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "sheet-sync-out",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "WebhookSheetSyncOut",
+      "name": "Webhook - Sheet Sync Out",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "sheet-sync-out"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ { ok: true, message: 'Add Google Sheets node here and upsert by post_id' } }"
+      },
+      "id": "Respond",
+      "name": "Respond to App",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Sheet Sync Out": {
+      "main": [
+        [
+          {
+            "node": "Respond to App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "starter"
+}

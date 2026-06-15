@@ -1,0 +1,83 @@
+export const dynamic = "force-dynamic";
+
+type ScheduleRow = {
+  id: string;
+  platform: string;
+  status: string;
+  scheduledAt: Date;
+  content: {
+    topic: string;
+  };
+};
+
+function CalendarSetupNotice({ message }: { message: string }) {
+  return (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+      <div className="font-semibold">Cần cấu hình dữ liệu lịch đăng</div>
+      <p className="mt-1">{message}</p>
+      <div className="mt-3 rounded-lg bg-white/70 p-3 font-mono text-xs text-amber-900">
+        DATABASE_URL=&quot;postgresql://postgres:postgres@localhost:5432/ai_content?schema=public&quot;
+      </div>
+    </div>
+  );
+}
+
+async function getSchedules(): Promise<{ schedules: ScheduleRow[]; warning: string }> {
+  if (!process.env.DATABASE_URL) {
+    return {
+      schedules: [],
+      warning: "Thiếu DATABASE_URL trong file .env nên app chưa đọc được lịch đăng từ PostgreSQL.",
+    };
+  }
+
+  try {
+    const { prisma } = await import("@/lib/prisma");
+    const schedules = await prisma.schedule.findMany({
+      include: { content: true },
+      orderBy: { scheduledAt: "asc" },
+      take: 50,
+    });
+
+    return { schedules, warning: "" };
+  } catch (error) {
+    console.error("CALENDAR_PAGE_ERROR", error);
+    return {
+      schedules: [],
+      warning: error instanceof Error ? error.message : "Không đọc được lịch đăng từ database.",
+    };
+  }
+}
+
+export default async function CalendarPage() {
+  const { schedules, warning } = await getSchedules();
+
+  return (
+    <main className="px-3 py-4">
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Lịch đăng bài</h1>
+          <p className="mt-1 text-sm text-slate-600">Theo dõi các nội dung đã được lên lịch đăng.</p>
+        </div>
+
+        {warning ? <CalendarSetupNotice message={warning} /> : null}
+
+        <div className="card p-5 space-y-3">
+          {schedules.length === 0 ? <p className="text-slate-500">Chưa có bài lên lịch.</p> : null}
+
+          {schedules.map((schedule) => (
+            <div
+              key={schedule.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"
+            >
+              <div>
+                <div className="font-medium">{schedule.content.topic}</div>
+                <div className="text-sm text-slate-500">{schedule.platform} • {schedule.status}</div>
+              </div>
+              <div className="text-sm text-slate-600">{schedule.scheduledAt.toLocaleString("vi-VN")}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,29 @@
+V5.2 - Master Content save/delete + WebApp connection fix
+
+Files updated:
+- src/app/api/master-content/route.ts
+  + Relaxed save flow for profile/channel parent rows.
+  + Added explicit setup errors for missing MASTER_CONTENT_WEBAPP_URL.
+  + Google Sheet write/delete no longer fails because local DB fallback is unavailable.
+  + Supports MASTER_CONTENT_SHEET_GID and MASTER_CONTENT_GID.
+  + Adds fix[] instructions in API responses.
+
+- src/lib/master-content-schema.ts
+  + validateMasterItem now only requires channel_name.
+  + goal/pillar/angle/topic/key_message are optional for profile-ready Master Content.
+
+- src/components/master-content/MasterContentInlineTable.tsx
+  + Shows actionable fix text when save/delete fails.
+  + Shows warning text when save/delete is partial.
+  + Parent rows no longer show child-row description text; use + / - only.
+
+- src/components/dashboard/MasterContentDashboardPanel.tsx
+  + Shows actionable fix text when save/delete fails.
+  + Shows warning text when save/delete is partial.
+
+- .env.example
+  + Added MASTER_CONTENT_SHEET_GID alias.
+  + Added mandatory MASTER_CONTENT_WEBAPP_URL placeholder for Save/Delete.
+
+- docs/V52_MASTER_CONTENT_SAVE_DELETE_CONNECT_GUIDE.md
+  + Full setup guide for Google Apps Script WebApp + .env connection.

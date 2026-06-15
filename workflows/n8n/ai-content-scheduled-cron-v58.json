@@ -1,0 +1,130 @@
+{
+  "name": "AI Content - Scheduled Cron V58",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "cron-v58",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://app.wherewindsmeetvn.store/api/publish/scheduled?limit=20",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-app-secret",
+              "value": "dev-n8n-secret-123456"
+            }
+          ]
+        },
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "fetch-v58",
+      "name": "Fetch Due Posts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300],
+      "notes": "GET /api/publish/scheduled - App reads Calendar page, joins credentials from Sheet, returns due posts with tokens/cookies included."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.items?.length || 0 }}",
+              "rightValue": 0,
+              "operator": { "type": "number", "operation": "gt" }
+            }
+          ]
+        }
+      },
+      "id": "has-posts-v58",
+      "name": "Has Due Posts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "id": "split-v58",
+      "name": "Split Posts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [920, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://app.wherewindsmeetvn.store/api/publish",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-app-secret",
+              "value": "dev-n8n-secret-123456"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "publish-v58",
+      "name": "Publish Each Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1160, 220],
+      "notes": "POST /api/publish - App validates, calls n8n publish webhook, updates Sheet status."
+    },
+    {
+      "parameters": {},
+      "id": "noop-v58",
+      "name": "No Due Posts",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [920, 420]
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [[{ "node": "Fetch Due Posts", "type": "main", "index": 0 }]]
+    },
+    "Fetch Due Posts": {
+      "main": [[{ "node": "Has Due Posts?", "type": "main", "index": 0 }]]
+    },
+    "Has Due Posts?": {
+      "main": [
+        [{ "node": "Split Posts", "type": "main", "index": 0 }],
+        [{ "node": "No Due Posts", "type": "main", "index": 0 }]
+      ]
+    },
+    "Split Posts": {
+      "main": [[{ "node": "Publish Each Post", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

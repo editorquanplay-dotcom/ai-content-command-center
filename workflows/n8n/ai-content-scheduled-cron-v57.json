@@ -1,0 +1,131 @@
+{
+  "name": "AI Content - Scheduled Auto Post Cron V57",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "cron-trigger-v57",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.APP_BASE_URL || 'http://localhost:3000') + '/api/publish/scheduled?limit=20' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-app-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || 'dev-n8n-secret-123456' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fetch-due-posts-v57",
+      "name": "Fetch Due Posts From App",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300],
+      "notes": "Lấy bài status scheduled đã đến giờ. App tự đọc Calendar page và join ID/token từ sheet Quản lý Page."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.items?.length || 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        }
+      },
+      "id": "has-posts-v57",
+      "name": "Has Due Posts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "id": "split-posts-v57",
+      "name": "Split Due Posts",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [920, 220]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.APP_BASE_URL || 'http://localhost:3000') + '/api/publish' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-app-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET || 'dev-n8n-secret-123456' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "publish-each-v57",
+      "name": "Publish Each Via App",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1160, 220],
+      "notes": "Gọi App /api/publish. App sẽ gọi workflow app-publish và tự cập nhật trạng thái Posted/Failed về Sheet."
+    },
+    {
+      "parameters": {},
+      "id": "no-due-posts-v57",
+      "name": "No Due Posts",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [920, 420]
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [[{"node": "Fetch Due Posts From App", "type": "main", "index": 0}]]
+    },
+    "Fetch Due Posts From App": {
+      "main": [[{"node": "Has Due Posts?", "type": "main", "index": 0}]]
+    },
+    "Has Due Posts?": {
+      "main": [
+        [{"node": "Split Due Posts", "type": "main", "index": 0}],
+        [{"node": "No Due Posts", "type": "main", "index": 0}]
+      ]
+    },
+    "Split Due Posts": {
+      "main": [[{"node": "Publish Each Via App", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

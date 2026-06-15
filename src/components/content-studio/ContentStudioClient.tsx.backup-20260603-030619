@@ -1,0 +1,541 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { ContentChannel } from "@/lib/content-studio-schema";
+import { normalizeTime24, todayIso } from "@/lib/content-studio-time";
+
+type DraftItem = {
+  post_id?: string;
+  channel_name?: string;
+  platform?: string;
+  title?: string;
+  hook?: string;
+  content?: string;
+  cta?: string;
+  hashtags?: string;
+  format?: string;
+  media_link?: string;
+  schedule_date?: string;
+  time_post?: string;
+  status?: string;
+  source?: string;
+};
+
+const FORMAT_OPTIONS = [
+  "Text",
+  "Ảnh",
+  "Video",
+  "Reel/Short/Tiktok",
+  "Carousel",
+  "Link",
+];
+
+function groupChannels(channels: ContentChannel[]) {
+  const map = new Map<string, ContentChannel[]>();
+
+  channels.forEach((channel) => {
+    const group = channel.group || "Kênh đăng";
+    if (!map.has(group)) map.set(group, []);
+    map.get(group)?.push(channel);
+  });
+
+  return Array.from(map.entries());
+}
+
+export default function ContentStudioClient() {
+  const [tab, setTab] = useState<"manual" | "ai" | "drafts">("manual");
+  const [mode, setMode] = useState<"single" | "week" | "month">("single");
+  const [channels, setChannels] = useState<ContentChannel[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const firstChannel = channels[0]?.channel_name || "";
+
+  const [manualForm, setManualForm] = useState({
+    channel_name: "",
+    platform: "",
+    content: "",
+    schedule_date: todayIso(),
+    time_post: "09:00",
+    format: "Text",
+    media_link: "",
+    status: "draft",
+  });
+
+  const [aiForm, setAiForm] = useState({
+    topic: "Đường huyết ổn định",
+    goal: "Tăng nhận diện",
+    audience: "Phụ nữ 35-55 tuổi",
+    channel: "",
+    format: "Text",
+    note: "",
+    time_post: "09:00",
+  });
+
+  const [drafts, setDrafts] = useState<DraftItem[]>([]);
+
+  const selectedDrafts = useMemo(() => drafts.length, [drafts]);
+  const channelGroups = useMemo(() => groupChannels(channels), [channels]);
+
+  useEffect(() => {
+    async function loadChannels() {
+      try {
+        const response = await fetch("/api/content-studio/channels", { cache: "no-store" });
+        const data = await response.json();
+
+        const nextChannels = Array.isArray(data.channels) ? data.channels : [];
+        setChannels(nextChannels);
+
+        if (nextChannels[0]?.channel_name) {
+          setManualForm((previous) =>
+            previous.channel_name ? previous : { ...previous, channel_name: nextChannels[0].channel_name, platform: nextChannels[0].platform || "" }
+          );
+          setAiForm((previous) =>
+            previous.channel ? previous : { ...previous, channel: nextChannels[0].channel_name }
+          );
+        }
+      } catch {
+        setChannels([]);
+      }
+    }
+
+    loadChannels();
+  }, []);
+
+  useEffect(() => {
+    if (!manualForm.channel_name && firstChannel) {
+      setManualForm((previous) => ({ ...previous, channel_name: firstChannel }));
+    }
+    if (!aiForm.channel && firstChannel) {
+      setAiForm((previous) => ({ ...previous, channel: firstChannel }));
+    }
+  }, [firstChannel, manualForm.channel_name, aiForm.channel]);
+
+  function updateManual(key: string, value: string) {
+    setManualForm((previous) => {
+      const next = { ...previous, [key]: value };
+
+      if (key === "channel_name") {
+        const found = channels.find((channel) => channel.channel_name === value);
+        next.platform = found?.platform || "";
+      }
+
+      return next;
+    });
+  }
+
+  function updateAi(key: string, value: string) {
+    setAiForm((previous) => ({ ...previous, [key]: value }));
+  }
+
+  async function saveManualContent() {
+    setLoading(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await fetch("/api/content-studio/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          ...manualForm,
+          time_post: normalizeTime24(manualForm.time_post),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data?.ok === false) {
+        throw new Error(data?.error || "Không lưu được nội dung");
+      }
+
+      setMessage("Đã lưu thành công.");
+      setDrafts((previous) => [data.item, ...previous]);
+      setTab("drafts");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không lưu được nội dung");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function generateAiContent() {
+    setLoading(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await fetch("/api/content-studio/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          ...aiForm,
+          mode,
+          channels: channels.map((channel) => ({
+            channel_name: channel.channel_name,
+            platform: channel.platform,
+            group: channel.group,
+          })),
+          time_post: normalizeTime24(aiForm.time_post),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data?.ok === false) {
+        throw new Error(data?.error || "Không tạo được nội dung");
+      }
+
+      setDrafts(Array.isArray(data.items) ? data.items : []);
+      setMessage(`Đã tạo ${data.items?.length || 0} bản nháp.`);
+      setTab("drafts");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không tạo được nội dung");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function saveDraft(index: number) {
+    const draft = drafts[index];
+    if (!draft) return;
+
+    setLoading(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await fetch("/api/content-studio/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+          ...draft,
+          channel_name: draft.channel_name || aiForm.channel,
+          schedule_date: draft.schedule_date || todayIso(),
+          time_post: normalizeTime24(draft.time_post || aiForm.time_post),
+          format: draft.format || aiForm.format,
+          status: draft.status || "draft",
+          source: draft.source || "ai_generated_reviewed",
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data?.ok === false) {
+        throw new Error(data?.error || "Không lưu được bản nháp");
+      }
+
+      setDrafts((previous) => previous.map((item, i) => (i === index ? data.item : item)));
+      setMessage("Đã lưu thành công.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không lưu được bản nháp");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function channelSelect(value: string, onChange: (value: string) => void) {
+    return (
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+      >
+        {channelGroups.map(([group, list]) => (
+          <optgroup key={group} label={group}>
+            {list.map((channel) => (
+              <option key={channel.channel_name} value={channel.channel_name}>
+                {channel.channel_name}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    );
+  }
+
+  return (
+    <main className="px-3 py-4">
+      <div className="mb-6">
+        <div className="text-sm font-medium text-slate-500">Ban AI Điều Hành</div>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">Tạo nội dung content</h1>
+        <p className="mt-2 max-w-4xl text-sm text-slate-600">
+          Tạo mới, tự viết hoặc nhập lại nội dung từ nơi khác và quản lý tập trung theo kênh đăng.
+        </p>
+      </div>
+
+      <div className="mb-5 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("manual")}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === "manual" ? "bg-slate-950 text-white" : "border border-slate-300 bg-white"}`}
+        >
+          Tự viết / Paste content
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("ai")}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === "ai" ? "bg-slate-950 text-white" : "border border-slate-300 bg-white"}`}
+        >
+          Tạo content bằng AI
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab("drafts")}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === "drafts" ? "bg-slate-950 text-white" : "border border-slate-300 bg-white"}`}
+        >
+          Bản nháp ({selectedDrafts})
+        </button>
+      </div>
+
+      {message ? (
+        <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {message}
+        </div>
+      ) : null}
+
+      {error ? (
+        <div className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      ) : null}
+
+      {tab === "manual" ? (
+        <section className="grid gap-5 xl:grid-cols-[1fr_380px]">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold">Tự viết hoặc paste content</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Dùng cho nội dung đã có sẵn, cần đưa vào hệ thống để quản lý và lên lịch.
+            </p>
+
+            <textarea
+              value={manualForm.content}
+              onChange={(event) => updateManual("content", event.target.value)}
+              className="mt-5 min-h-72 w-full rounded-2xl border border-slate-300 p-4 text-sm outline-none focus:border-slate-950"
+              placeholder="Paste hoặc tự viết nội dung ở đây..."
+            />
+
+            <button
+              type="button"
+              onClick={saveManualContent}
+              disabled={loading || !manualForm.content.trim() || !manualForm.channel_name}
+              className="mt-4 rounded-xl bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {loading ? "Đang lưu..." : "Lưu nội dung"}
+            </button>
+          </div>
+
+          <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 className="text-lg font-bold">Thông tin đăng</h3>
+
+            <div className="mt-4 grid gap-4">
+              <label className="grid gap-2 text-sm font-medium">
+                Kênh đăng
+                {channelSelect(manualForm.channel_name, (value) => updateManual("channel_name", value))}
+              </label>
+
+              <label className="grid gap-2 text-sm font-medium">
+                Thời gian đăng
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={manualForm.schedule_date}
+                    onChange={(event) => updateManual("schedule_date", event.target.value)}
+                    className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                  />
+                  <input
+                    value={manualForm.time_post}
+                    inputMode="numeric"
+                    maxLength={5}
+                    placeholder="09:00"
+                    onBlur={(event) => updateManual("time_post", normalizeTime24(event.target.value))}
+                    onChange={(event) => updateManual("time_post", event.target.value)}
+                    className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                  />
+                </div>
+              </label>
+
+              <label className="grid gap-2 text-sm font-medium">
+                Định dạng đăng
+                <select
+                  value={manualForm.format}
+                  onChange={(event) => updateManual("format", event.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                >
+                  {FORMAT_OPTIONS.map((format) => (
+                    <option key={format}>{format}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="grid gap-2 text-sm font-medium">
+                Link media
+                <input
+                  value={manualForm.media_link}
+                  onChange={(event) => updateManual("media_link", event.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                  placeholder="Google Drive / link ảnh / link video..."
+                />
+              </label>
+
+              <label className="grid gap-2 text-sm font-medium">
+                Status
+                <select
+                  value={manualForm.status}
+                  onChange={(event) => updateManual("status", event.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                >
+                  <option value="draft">draft</option>
+                  <option value="scheduled">scheduled</option>
+                  <option value="pending_review">pending_review</option>
+                  <option value="approved">approved</option>
+                </select>
+              </label>
+            </div>
+          </aside>
+        </section>
+      ) : null}
+
+      {tab === "ai" ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap gap-2">
+            {[
+              ["single", "Tạo nội dung đơn"],
+              ["week", "Tạo kế hoạch 1 tuần"],
+              ["month", "Tạo kế hoạch 1 tháng"],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMode(key as any)}
+                className={`rounded-xl px-4 py-2 text-sm font-semibold ${mode === key ? "bg-slate-950 text-white" : "border border-slate-300 bg-white"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <label className="grid gap-2 text-sm font-medium">
+              Chủ đề hôm nay
+              <input
+                value={aiForm.topic}
+                onChange={(event) => updateAi("topic", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              />
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Mục tiêu
+              <input
+                value={aiForm.goal}
+                onChange={(event) => updateAi("goal", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              />
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Nhóm người đọc
+              <input
+                value={aiForm.audience}
+                onChange={(event) => updateAi("audience", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              />
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Kênh chính
+              {channelSelect(aiForm.channel, (value) => updateAi("channel", value))}
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Định dạng
+              <select
+                value={aiForm.format}
+                onChange={(event) => updateAi("format", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              >
+                {FORMAT_OPTIONS.map((format) => (
+                  <option key={format}>{format}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium">
+              Giờ đăng mặc định
+              <input
+                value={aiForm.time_post}
+                inputMode="numeric"
+                maxLength={5}
+                placeholder="09:00"
+                onBlur={(event) => updateAi("time_post", normalizeTime24(event.target.value))}
+                onChange={(event) => updateAi("time_post", event.target.value)}
+                className="rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+              />
+            </label>
+
+            <label className="grid gap-2 text-sm font-medium md:col-span-2">
+              Ghi chú thêm
+              <textarea
+                value={aiForm.note}
+                onChange={(event) => updateAi("note", event.target.value)}
+                className="min-h-28 rounded-xl border border-slate-300 px-3 py-2 font-normal outline-none focus:border-slate-950"
+                placeholder="VD: Ưu tiên video ngắn, giọng chuyên gia, có CTA đặt lịch tư vấn..."
+              />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            onClick={generateAiContent}
+            disabled={loading || !aiForm.channel}
+            className="mt-5 rounded-xl bg-slate-950 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {loading ? "Đang tạo..." : "Giao việc cho Ban AI"}
+          </button>
+        </section>
+      ) : null}
+
+      {tab === "drafts" ? (
+        <section className="grid gap-4">
+          {drafts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+              Chưa có bản nháp. Hãy tự viết/paste content hoặc tạo bằng AI.
+            </div>
+          ) : (
+            drafts.map((draft, index) => (
+              <article key={`${draft.post_id}-${index}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      {draft.channel_name || "Chưa chọn kênh"} · {draft.format || "Text"} · {draft.status || "draft"}
+                    </div>
+                    <h3 className="mt-1 text-lg font-bold">{draft.title || draft.hook || "Bản nháp content"}</h3>
+                    <p className="mt-1 text-xs text-slate-500">Post ID: {draft.post_id || "sẽ tự tạo khi lưu"}</p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => saveDraft(index)}
+                    disabled={loading}
+                    className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    Lưu
+                  </button>
+                </div>
+
+                {draft.hook ? <p className="mt-4 font-semibold">{draft.hook}</p> : null}
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{draft.content}</p>
+                {draft.cta ? <p className="mt-3 text-sm font-semibold">CTA: {draft.cta}</p> : null}
+                {draft.hashtags ? <p className="mt-2 text-sm text-slate-500">{draft.hashtags}</p> : null}
+              </article>
+            ))
+          )}
+        </section>
+      ) : null}
+    </main>
+  );
+}

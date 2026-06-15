@@ -1,0 +1,350 @@
+{
+  "name": "AI Content - Auto Publish",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "app-publish",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "app-publish"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "cond-fb-page",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "facebook_page",
+              "operator": { "type": "string", "operation": "equals" }
+            },
+            {
+              "id": "cond-fb-profile",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "facebook_profile",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        }
+      },
+      "id": "check-facebook",
+      "name": "Is Facebook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 160]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "cond-tiktok",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "tiktok",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        }
+      },
+      "id": "check-tiktok",
+      "name": "Is TikTok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "cond-yt",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "youtube",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        }
+      },
+      "id": "check-youtube",
+      "name": "Is YouTube?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 600]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "cond-li",
+              "leftValue": "={{ $json.platform }}",
+              "rightValue": "linkedin",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        }
+      },
+      "id": "check-linkedin",
+      "name": "Is LinkedIn?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 800]
+    },
+    {
+      "parameters": {
+        "pageId": "={{ $json.page_id || $json.channel_id }}",
+        "postType": "={{ $json.media_type === 'video' ? 'video' : ($json.media_type === 'album' ? 'photo' : ($json.media_url ? 'photo' : 'status')) }}",
+        "message": "={{ $json.message || $json.caption }}",
+        "additionalFields": {
+          "link": "={{ $json.media_url || '' }}"
+        }
+      },
+      "id": "fb-post",
+      "name": "Facebook Post (BotZ)",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [720, 100],
+      "credentials": {
+        "facebookGraphApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Facebook Page Token"
+        }
+      },
+      "notes": "Thay credential bằng Facebook Page Token thật. Hoặc dùng node BotZ VN nếu đã cài."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $json.page_id || $json.channel_id || 'me' }}/feed",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "message",
+              "value": "={{ $json.message || $json.caption }}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $json.token || $json.access_token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fb-http-fallback",
+      "name": "FB HTTP Request (Fallback)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 240],
+      "notes": "Dùng khi không có node BotZ. Gửi token trực tiếp qua HTTP."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.tiktokapis.com/v2/post/publish/video/init/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token || $json.access_token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=UTF-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"post_info\": {\n    \"title\": \"{{ ($json.message || $json.caption || '').substring(0, 150) }}\",\n    \"privacy_level\": \"SELF_ONLY\",\n    \"disable_duet\": false,\n    \"disable_stitch\": false,\n    \"disable_comment\": false\n  },\n  \"source_info\": {\n    \"source\": \"PULL_FROM_URL\",\n    \"video_url\": \"{{ $json.media_url }}\"\n  }\n}",
+        "options": {}
+      },
+      "id": "tiktok-post",
+      "name": "TikTok Publish (HTTP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 400],
+      "notes": "TikTok Content Posting API v2. Cần TikTok Developer App với scope video.publish."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token || $json.access_token }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=UTF-8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"snippet\": {\n    \"title\": \"{{ $json.title || ($json.message || '').substring(0, 100) }}\",\n    \"description\": \"{{ $json.message || $json.caption }}\",\n    \"categoryId\": \"22\"\n  },\n  \"status\": {\n    \"privacyStatus\": \"{{ $json.privacy || 'private' }}\",\n    \"selfDeclaredMadeForKids\": false\n  }\n}",
+        "options": {}
+      },
+      "id": "youtube-init",
+      "name": "YouTube Upload Init",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 600],
+      "notes": "Khởi tạo resumable upload. Response header 'location' chứa upload URL."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.linkedin.com/v2/ugcPosts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token || $json.access_token }}"
+            },
+            {
+              "name": "X-Restli-Protocol-Version",
+              "value": "2.0.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"author\": \"{{ $json.author_urn || $json.channel_id }}\",\n  \"lifecycleState\": \"PUBLISHED\",\n  \"specificContent\": {\n    \"com.linkedin.ugc.ShareContent\": {\n      \"shareCommentary\": { \"text\": \"{{ $json.message || $json.caption }}\" },\n      \"shareMediaCategory\": \"NONE\"\n    }\n  },\n  \"visibility\": {\n    \"com.linkedin.ugc.MemberNetworkVisibility\": \"PUBLIC\"\n  }\n}",
+        "options": {}
+      },
+      "id": "linkedin-post",
+      "name": "LinkedIn Share",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 800],
+      "notes": "LinkedIn UGC Post. author_urn = urn:li:person:xxx hoặc urn:li:organization:xxx"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, platform: $json.platform, published_at: new Date().toISOString() }) }}"
+      },
+      "id": "respond-ok",
+      "name": "Respond OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Unsupported platform', platform: $json.platform }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "respond-unsupported",
+      "name": "Respond Unsupported",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1000, 900]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          { "node": "Is Facebook?", "type": "main", "index": 0 },
+          { "node": "Is TikTok?", "type": "main", "index": 0 },
+          { "node": "Is YouTube?", "type": "main", "index": 0 },
+          { "node": "Is LinkedIn?", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Is Facebook?": {
+      "main": [
+        [
+          { "node": "FB HTTP Request (Fallback)", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Respond Unsupported", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Is TikTok?": {
+      "main": [
+        [
+          { "node": "TikTok Publish (HTTP)", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    },
+    "Is YouTube?": {
+      "main": [
+        [
+          { "node": "YouTube Upload Init", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    },
+    "Is LinkedIn?": {
+      "main": [
+        [
+          { "node": "LinkedIn Share", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Respond Unsupported", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "FB HTTP Request (Fallback)": {
+      "main": [
+        [
+          { "node": "Respond OK", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "TikTok Publish (HTTP)": {
+      "main": [
+        [
+          { "node": "Respond OK", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "YouTube Upload Init": {
+      "main": [
+        [
+          { "node": "Respond OK", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "LinkedIn Share": {
+      "main": [
+        [
+          { "node": "Respond OK", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    { "name": "ai-content", "createdAt": "2024-01-01T00:00:00.000Z", "updatedAt": "2024-01-01T00:00:00.000Z" }
+  ]
+}

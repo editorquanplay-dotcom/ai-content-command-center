@@ -1,0 +1,27 @@
+node_modules/
+.next/
+dist/
+build/
+.env
+.env.*
+*.log
+.DS_Store
+coverage/
+.cache/
+.vercel/
+.turbo/
+
+# Backup / package files
+backups/
+*.zip
+
+# Cookies / secrets
+*tiktok*cookies*.json
+*facebook*cookies*.json
+*cookies*.json
+*cookie*.json
+*.secret.json
+
+# Temporary folders
+tmp/
+temp/

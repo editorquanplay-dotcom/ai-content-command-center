@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { rescheduleContentPost } from "@/lib/content-sheet-sync";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+
+    if (!body.post_id || !body.schedule_date) {
+      return NextResponse.json(
+        { ok: false, error: "Missing post_id or schedule_date" },
+        { status: 400 }
+      );
+    }
+
+    const result = await rescheduleContentPost(
+      String(body.post_id),
+      String(body.schedule_date),
+      String(body.time_post || "09:00")
+    );
+
+    return NextResponse.json(result);
+  } catch (error) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: error instanceof Error ? error.message : "Cannot reschedule content post",
+      },
+      { status: 500 }
+    );
+  }
+}

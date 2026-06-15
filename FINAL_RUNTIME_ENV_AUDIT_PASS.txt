@@ -1,0 +1,11 @@
+Runtime env audit
+Project: /mnt/data/work_fix/ai-content-command-center-final
+.env exists: true
+OK       DATABASE_URL
+OK       CONTENT_SHEET_ID
+OK       NEXTAUTH_SECRET
+OK       NEXTAUTH_URL
+OK       CONTENT_CALENDAR_GID
+OK       AI_KEYS_ENCRYPTION_SECRET
+
+OK: runtime env has required values.

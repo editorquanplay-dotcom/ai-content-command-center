@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { fetchContentChannels } from "@/lib/content-sheet-sync";
+
+export async function GET() {
+  try {
+    const result = await fetchContentChannels();
+
+    return NextResponse.json({
+      ok: true,
+      channels: result.channels,
+      source: result.source,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        ok: false,
+        channels: [],
+        error: error instanceof Error ? error.message : "Cannot load channels",
+      },
+      { status: 500 }
+    );
+  }
+}

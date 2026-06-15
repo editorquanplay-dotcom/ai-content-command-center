@@ -1,0 +1,16 @@
+import CalendarBoard from "@/components/content-studio/CalendarBoard";
+
+export default function CalendarPage() {
+  return (
+    <main className="px-3 py-4">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold tracking-tight">Lịch đăng bài</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Quản lý lịch đăng dạng calendar. Kéo thả để đổi ngày và tự cập nhật lại Sheet.
+        </p>
+      </div>
+
+      <CalendarBoard />
+    </main>
+  );
+}

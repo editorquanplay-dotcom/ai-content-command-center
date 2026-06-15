@@ -1,0 +1,8 @@
+V5.4 changed files:
+- src/components/content-studio/ContentStudioClient.tsx
+- src/app/api/content-studio/generate/route.ts
+- src/app/api/content-studio/manual/route.ts
+- src/app/api/content-studio/update/route.ts
+- scripts/test-v54-calendar-and-content-plan.js
+- scripts/test-v54-sheet-sync-contract.js
+- docs/V54_AI_WEEK_MONTH_MASTER_SCHEDULE_GUIDE.md
