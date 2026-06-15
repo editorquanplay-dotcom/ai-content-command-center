@@ -25,3 +25,14 @@ backups/
 # Temporary folders
 tmp/
 temp/
+
+# Local secrets - do not push to GitHub
+.ai-keys.json
+*ai-keys*.json
+.env
+.env.*
+*secret*.json
+*token*.json
+*cookie*.json
+*tiktok*cookies*.json
+*facebook*cookies*.json
